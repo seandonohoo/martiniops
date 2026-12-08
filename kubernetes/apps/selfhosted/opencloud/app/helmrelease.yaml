@@ -32,7 +32,7 @@ spec:
           init-config:
             image: &image
               repository: docker.io/opencloudeu/opencloud
-              tag: 7.2.6@sha256:196f4137f69fd81ad241c4a17eae13902da6aa70b2567ea7c51ef9ac235f4d96
+              tag: 9.1.2@sha256:f0ca354de614f4196ce67e9a2bd896baf3b08e77fe5794ba3c7905b056cf0d66
             command:
               - /bin/sh
               - -c
