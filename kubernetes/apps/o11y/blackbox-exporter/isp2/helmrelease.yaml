@@ -11,6 +11,10 @@ spec:
   interval: 1h
   values:
     fullnameOverride: blackbox-exporter-isp2
+    # Recreate: the macvlan static IP/MAC can't be held by two pods on one node
+    strategy:
+      type: Recreate
+      rollingUpdate: null
     podAnnotations:
       k8s.v1.cni.cncf.io/networks: |-
         [{
