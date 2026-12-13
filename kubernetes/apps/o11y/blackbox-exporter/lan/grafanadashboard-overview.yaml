@@ -49,7 +49,7 @@ spec:
           "title": "ISP1",
           "type": "stat",
           "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
-          "gridPos": { "h": 4, "w": 6, "x": 0, "y": 0 },
+          "gridPos": { "h": 4, "w": 4, "x": 0, "y": 0 },
           "fieldConfig": {
             "defaults": {
               "unit": "none",
@@ -69,7 +69,7 @@ spec:
           "title": "ISP2",
           "type": "stat",
           "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
-          "gridPos": { "h": 4, "w": 6, "x": 6, "y": 0 },
+          "gridPos": { "h": 4, "w": 4, "x": 4, "y": 0 },
           "fieldConfig": {
             "defaults": {
               "unit": "none",
@@ -85,11 +85,51 @@ spec:
           ]
         },
         {
+          "id": 12,
+          "title": "ISP3",
+          "type": "stat",
+          "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+          "gridPos": { "h": 4, "w": 4, "x": 8, "y": 0 },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "none",
+              "mappings": [
+                { "type": "value", "options": { "0": { "text": "DOWN", "color": "red" }, "1": { "text": "UP", "color": "green" } } }
+              ],
+              "thresholds": { "mode": "absolute", "steps": [{ "color": "red", "value": null }, { "color": "green", "value": 1 }] }
+            },
+            "overrides": []
+          },
+          "targets": [
+            { "expr": "min(probe_success{service=\"blackbox-exporter-isp3\", job=~\"probe/o11y/.*-icmp\"})", "refId": "A" }
+          ]
+        },
+        {
+          "id": 13,
+          "title": "ISP4",
+          "type": "stat",
+          "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+          "gridPos": { "h": 4, "w": 4, "x": 12, "y": 0 },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "none",
+              "mappings": [
+                { "type": "value", "options": { "0": { "text": "DOWN", "color": "red" }, "1": { "text": "UP", "color": "green" } } }
+              ],
+              "thresholds": { "mode": "absolute", "steps": [{ "color": "red", "value": null }, { "color": "green", "value": 1 }] }
+            },
+            "overrides": []
+          },
+          "targets": [
+            { "expr": "min(probe_success{service=\"blackbox-exporter-isp4\", job=~\"probe/o11y/.*-icmp\"})", "refId": "A" }
+          ]
+        },
+        {
           "id": 3,
           "title": "VPN",
           "type": "stat",
           "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
-          "gridPos": { "h": 4, "w": 6, "x": 12, "y": 0 },
+          "gridPos": { "h": 4, "w": 4, "x": 16, "y": 0 },
           "fieldConfig": {
             "defaults": {
               "unit": "none",
@@ -109,7 +149,7 @@ spec:
           "title": "LAN",
           "type": "stat",
           "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
-          "gridPos": { "h": 4, "w": 6, "x": 18, "y": 0 },
+          "gridPos": { "h": 4, "w": 4, "x": 20, "y": 0 },
           "fieldConfig": {
             "defaults": {
               "unit": "none",

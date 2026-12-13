@@ -344,6 +344,24 @@
             ]
           },
           {
+            "matcher": { "id": "byName", "options": "isp3" },
+            "properties": [
+              {
+                "id": "color",
+                "value": { "mode": "fixed", "fixedColor": "rgba(115, 191, 105, 0.3)" }
+              }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "isp4" },
+            "properties": [
+              {
+                "id": "color",
+                "value": { "mode": "fixed", "fixedColor": "rgba(242, 204, 12, 0.3)" }
+              }
+            ]
+          },
+          {
             "matcher": { "id": "byName", "options": "vpn" },
             "properties": [
               {
@@ -359,6 +377,14 @@
           {
             "matcher": { "id": "byName", "options": "isp2 trend" },
             "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "orange" } }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "isp3 trend" },
+            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "green" } }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "isp4 trend" },
+            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "yellow" } }]
           },
           {
             "matcher": { "id": "byName", "options": "vpn trend" },
