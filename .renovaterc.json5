@@ -1,10 +1,10 @@
 {
   $schema: "https://docs.renovatebot.com/renovate-schema.json",
   extends: ["github>home-operations/renovate-presets"],
-  schedule: ["every weekend"],
+  schedule: ["* * */3 * *"],
   lockFileMaintenance: {
     enabled: true,
-    schedule: ["every weekend"],
+    schedule: ["* * */3 * *"],
   },
   packageRules: [
     {
