@@ -39,3 +39,22 @@ spec:
     - targetLabel: service
       replacement: blackbox-exporter-isp4
       action: replace
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/monitoring.coreos.com/probe_v1.json
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  name: isp4-tcp
+spec:
+  module: tcp_connect
+  prober:
+    url: blackbox-exporter-isp4.o11y.svc.cluster.local:9115
+  targets:
+    staticConfig:
+      static:
+        - 1.1.1.1:443
+  metricRelabelings:
+    - targetLabel: service
+      replacement: blackbox-exporter-isp4
+      action: replace
+  interval: 5s

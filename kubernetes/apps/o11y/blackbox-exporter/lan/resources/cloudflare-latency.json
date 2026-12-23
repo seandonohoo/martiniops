@@ -1,0 +1,1054 @@
+{
+  "title": "1.1.1.1 Latency",
+  "uid": "cloudflare-dns-latency",
+  "description": "ICMP and TCP latency to 1.1.1.1 over every ISP and the VPN",
+  "tags": ["blackbox-exporter", "network"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "refresh": "1m",
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "graphTooltip": 1,
+  "templating": {
+    "list": [
+      {
+        "name": "DS_PROMETHEUS",
+        "type": "datasource",
+        "query": "prometheus",
+        "current": {},
+        "hide": 2
+      },
+      {
+        "name": "path",
+        "label": "Path",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${DS_PROMETHEUS}"
+        },
+        "query": {
+          "query": "label_values(probe_icmp_duration_seconds{phase=\"rtt\", instance=\"1.1.1.1\"}, service)",
+          "refId": "path"
+        },
+        "regex": "/(?<value>blackbox-exporter-(?<text>.+))/",
+        "refresh": 2,
+        "multi": true,
+        "includeAll": true,
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "sort": 1
+      },
+      {
+        "name": "trend",
+        "label": "Trend window",
+        "description": "Window for the rolling-median trend lines",
+        "type": "custom",
+        "query": "15m,1h,6h",
+        "current": {
+          "text": "1h",
+          "value": "1h"
+        },
+        "options": [
+          {
+            "text": "15m",
+            "value": "15m",
+            "selected": false
+          },
+          {
+            "text": "1h",
+            "value": "1h",
+            "selected": true
+          },
+          {
+            "text": "6h",
+            "value": "6h",
+            "selected": false
+          }
+        ]
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "ICMP ping now (1m median)",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 12,
+        "x": 0,
+        "y": 0
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "vertical"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "decimals": 1,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "#EAB839",
+                "value": 0.075
+              },
+              {
+                "color": "red",
+                "value": 0.15
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by (path) (label_replace(quantile_over_time(0.5, (probe_icmp_duration_seconds{phase=\"rtt\", instance=\"1.1.1.1\", service=~\"$path\"} > 0)[1m:10s]), \"path\", \"$1\", \"service\", \"blackbox-exporter-(.*)\"))",
+          "legendFormat": "{{path}}",
+          "instant": true
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "TCP connect now (1m median)",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 12,
+        "x": 12,
+        "y": 0
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "vertical"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "decimals": 1,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "#EAB839",
+                "value": 0.075
+              },
+              {
+                "color": "red",
+                "value": 0.15
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by (path) (label_replace(quantile_over_time(0.5, (probe_duration_seconds{job=~\"probe/o11y/.*-tcp\", instance=\"1.1.1.1:443\", service=~\"$path\"} and probe_success == 1)[1m:5s]), \"path\", \"$1\", \"service\", \"blackbox-exporter-(.*)\"))",
+          "legendFormat": "{{path}}",
+          "instant": true
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "ICMP ping to 1.1.1.1",
+      "description": "Ping round-trip time over every path. Dots are the peak in each time slice; the bold line is the rolling median over the trend window. Failed probes are left out here and shown under Failed probes.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 11,
+        "w": 12,
+        "x": 0,
+        "y": 4
+      },
+      "interval": "10s",
+      "maxDataPoints": 600,
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": ["median", "max"]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "decimals": 1,
+          "custom": {
+            "drawStyle": "points",
+            "pointSize": 2,
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "always",
+            "axisSoftMin": 0,
+            "spanNulls": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "isp1"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "rgba(50, 116, 217, 0.3)"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "isp2"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "rgba(255, 120, 10, 0.3)"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "isp3"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "rgba(115, 191, 105, 0.3)"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "isp4"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "rgba(242, 204, 12, 0.3)"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "vpn"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "rgba(163, 82, 204, 0.3)"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "isp1 trend"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "isp2 trend"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "isp3 trend"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "isp4 trend"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "yellow"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "vpn trend"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/ trend$/"
+            },
+            "properties": [
+              {
+                "id": "custom.drawStyle",
+                "value": "line"
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 3
+              },
+              {
+                "id": "custom.showPoints",
+                "value": "never"
+              }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by (path) (label_replace(max_over_time((probe_icmp_duration_seconds{phase=\"rtt\", instance=\"1.1.1.1\", service=~\"$path\"} > 0)[$__interval:10s]), \"path\", \"$1\", \"service\", \"blackbox-exporter-(.*)\"))",
+          "legendFormat": "{{path}}"
+        },
+        {
+          "refId": "B",
+          "expr": "max by (path) (label_replace(quantile_over_time(0.5, (probe_icmp_duration_seconds{phase=\"rtt\", instance=\"1.1.1.1\", service=~\"$path\"} > 0)[$trend:10s]), \"path\", \"$1\", \"service\", \"blackbox-exporter-(.*)\"))",
+          "legendFormat": "{{path}} trend"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "TCP connect to 1.1.1.1:443",
+      "description": "Duration of the whole TCP check over every path, so it reads slightly above the ping RTT. Dots are the peak in each time slice; the bold line is the rolling median over the trend window. Failed probes are left out here and shown under Failed probes.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 11,
+        "w": 12,
+        "x": 12,
+        "y": 4
+      },
+      "interval": "10s",
+      "maxDataPoints": 600,
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": ["median", "max"]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "decimals": 1,
+          "custom": {
+            "drawStyle": "points",
+            "pointSize": 2,
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "always",
+            "axisSoftMin": 0,
+            "spanNulls": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "isp1"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "rgba(50, 116, 217, 0.3)"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "isp2"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "rgba(255, 120, 10, 0.3)"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "isp3"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "rgba(115, 191, 105, 0.3)"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "isp4"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "rgba(242, 204, 12, 0.3)"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "vpn"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "rgba(163, 82, 204, 0.3)"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "isp1 trend"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "isp2 trend"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "isp3 trend"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "isp4 trend"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "yellow"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "vpn trend"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/ trend$/"
+            },
+            "properties": [
+              {
+                "id": "custom.drawStyle",
+                "value": "line"
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 3
+              },
+              {
+                "id": "custom.showPoints",
+                "value": "never"
+              }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by (path) (label_replace(max_over_time((probe_duration_seconds{job=~\"probe/o11y/.*-tcp\", instance=\"1.1.1.1:443\", service=~\"$path\"} and probe_success == 1)[$__interval:5s]), \"path\", \"$1\", \"service\", \"blackbox-exporter-(.*)\"))",
+          "legendFormat": "{{path}}"
+        },
+        {
+          "refId": "B",
+          "expr": "max by (path) (label_replace(quantile_over_time(0.5, (probe_duration_seconds{job=~\"probe/o11y/.*-tcp\", instance=\"1.1.1.1:443\", service=~\"$path\"} and probe_success == 1)[$trend:5s]), \"path\", \"$1\", \"service\", \"blackbox-exporter-(.*)\"))",
+          "legendFormat": "{{path}} trend"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Failed probes",
+      "description": "Share of failed probes in each time slice.",
+      "type": "state-timeline",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 24,
+        "x": 0,
+        "y": 15
+      },
+      "interval": "10s",
+      "maxDataPoints": 600,
+      "options": {
+        "mergeValues": true,
+        "showValue": "never",
+        "alignValue": "left",
+        "rowHeight": 0.85,
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "decimals": 0,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.0001
+              },
+              {
+                "color": "red",
+                "value": 0.25
+              }
+            ]
+          },
+          "custom": {
+            "fillOpacity": 85,
+            "lineWidth": 0
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by (path) (label_replace(1 - avg_over_time(probe_success{job=~\"probe/o11y/.*-icmp\", instance=\"1.1.1.1\", service=~\"$path\"}[$__interval]), \"path\", \"$1\", \"service\", \"blackbox-exporter-(.*)\"))",
+          "legendFormat": "{{path}} ICMP"
+        },
+        {
+          "refId": "B",
+          "expr": "max by (path) (label_replace(1 - avg_over_time(probe_success{job=~\"probe/o11y/.*-tcp\", instance=\"1.1.1.1:443\", service=~\"$path\"}[$__interval]), \"path\", \"$1\", \"service\", \"blackbox-exporter-(.*)\"))",
+          "legendFormat": "{{path}} TCP"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Summary over selected time range",
+      "description": "Jitter is the standard deviation of latency.",
+      "type": "table",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 11,
+        "w": 24,
+        "x": 0,
+        "y": 24
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "Path",
+            "desc": false
+          }
+        ]
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "decimals": 1,
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Failed"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "orange",
+                      "value": 0.0001
+                    },
+                    {
+                      "color": "red",
+                      "value": 0.01
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "instant": true,
+          "format": "table",
+          "expr": "label_replace(max by (path) (label_replace(quantile_over_time(0.5, (probe_icmp_duration_seconds{phase=\"rtt\", instance=\"1.1.1.1\", service=~\"$path\"} > 0)[$__range:10s]), \"path\", \"$1\", \"service\", \"blackbox-exporter-(.*)\")), \"probe\", \"ICMP\", \"\", \"\") or label_replace(max by (path) (label_replace(quantile_over_time(0.5, (probe_duration_seconds{job=~\"probe/o11y/.*-tcp\", instance=\"1.1.1.1:443\", service=~\"$path\"} and probe_success == 1)[$__range:5s]), \"path\", \"$1\", \"service\", \"blackbox-exporter-(.*)\")), \"probe\", \"TCP\", \"\", \"\")"
+        },
+        {
+          "refId": "B",
+          "instant": true,
+          "format": "table",
+          "expr": "label_replace(max by (path) (label_replace(quantile_over_time(0.95, (probe_icmp_duration_seconds{phase=\"rtt\", instance=\"1.1.1.1\", service=~\"$path\"} > 0)[$__range:10s]), \"path\", \"$1\", \"service\", \"blackbox-exporter-(.*)\")), \"probe\", \"ICMP\", \"\", \"\") or label_replace(max by (path) (label_replace(quantile_over_time(0.95, (probe_duration_seconds{job=~\"probe/o11y/.*-tcp\", instance=\"1.1.1.1:443\", service=~\"$path\"} and probe_success == 1)[$__range:5s]), \"path\", \"$1\", \"service\", \"blackbox-exporter-(.*)\")), \"probe\", \"TCP\", \"\", \"\")"
+        },
+        {
+          "refId": "C",
+          "instant": true,
+          "format": "table",
+          "expr": "label_replace(max by (path) (label_replace(quantile_over_time(0.99, (probe_icmp_duration_seconds{phase=\"rtt\", instance=\"1.1.1.1\", service=~\"$path\"} > 0)[$__range:10s]), \"path\", \"$1\", \"service\", \"blackbox-exporter-(.*)\")), \"probe\", \"ICMP\", \"\", \"\") or label_replace(max by (path) (label_replace(quantile_over_time(0.99, (probe_duration_seconds{job=~\"probe/o11y/.*-tcp\", instance=\"1.1.1.1:443\", service=~\"$path\"} and probe_success == 1)[$__range:5s]), \"path\", \"$1\", \"service\", \"blackbox-exporter-(.*)\")), \"probe\", \"TCP\", \"\", \"\")"
+        },
+        {
+          "refId": "D",
+          "instant": true,
+          "format": "table",
+          "expr": "label_replace(max by (path) (label_replace(max_over_time((probe_icmp_duration_seconds{phase=\"rtt\", instance=\"1.1.1.1\", service=~\"$path\"} > 0)[$__range:10s]), \"path\", \"$1\", \"service\", \"blackbox-exporter-(.*)\")), \"probe\", \"ICMP\", \"\", \"\") or label_replace(max by (path) (label_replace(max_over_time((probe_duration_seconds{job=~\"probe/o11y/.*-tcp\", instance=\"1.1.1.1:443\", service=~\"$path\"} and probe_success == 1)[$__range:5s]), \"path\", \"$1\", \"service\", \"blackbox-exporter-(.*)\")), \"probe\", \"TCP\", \"\", \"\")"
+        },
+        {
+          "refId": "E",
+          "instant": true,
+          "format": "table",
+          "expr": "label_replace(max by (path) (label_replace(stddev_over_time((probe_icmp_duration_seconds{phase=\"rtt\", instance=\"1.1.1.1\", service=~\"$path\"} > 0)[$__range:10s]), \"path\", \"$1\", \"service\", \"blackbox-exporter-(.*)\")), \"probe\", \"ICMP\", \"\", \"\") or label_replace(max by (path) (label_replace(stddev_over_time((probe_duration_seconds{job=~\"probe/o11y/.*-tcp\", instance=\"1.1.1.1:443\", service=~\"$path\"} and probe_success == 1)[$__range:5s]), \"path\", \"$1\", \"service\", \"blackbox-exporter-(.*)\")), \"probe\", \"TCP\", \"\", \"\")"
+        },
+        {
+          "refId": "F",
+          "instant": true,
+          "format": "table",
+          "expr": "label_replace(max by (path) (label_replace(1 - avg_over_time(probe_success{job=~\"probe/o11y/.*-icmp\", instance=\"1.1.1.1\", service=~\"$path\"}[$__range]), \"path\", \"$1\", \"service\", \"blackbox-exporter-(.*)\")), \"probe\", \"ICMP\", \"\", \"\") or label_replace(max by (path) (label_replace(1 - avg_over_time(probe_success{job=~\"probe/o11y/.*-tcp\", instance=\"1.1.1.1:443\", service=~\"$path\"}[$__range]), \"path\", \"$1\", \"service\", \"blackbox-exporter-(.*)\")), \"probe\", \"TCP\", \"\", \"\")"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "path": 0,
+              "probe": 1,
+              "Value #A": 2,
+              "Value #B": 3,
+              "Value #C": 4,
+              "Value #D": 5,
+              "Value #E": 6,
+              "Value #F": 7
+            },
+            "renameByName": {
+              "path": "Path",
+              "probe": "Probe",
+              "Value #A": "Median",
+              "Value #B": "p95",
+              "Value #C": "p99",
+              "Value #D": "Max",
+              "Value #E": "Jitter",
+              "Value #F": "Failed"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "ICMP vs TCP per path",
+      "type": "row",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 35
+      },
+      "panels": []
+    },
+    {
+      "id": 8,
+      "title": "${path:text}",
+      "description": "If ICMP spikes while TCP stays flat, pings are probably being deprioritised. If both rise, the latency is real. Dots are the peak in each time slice; the bold line is the rolling median over the trend window. Failed probes are left out here and shown under Failed probes.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 36
+      },
+      "interval": "10s",
+      "maxDataPoints": 600,
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": ["median", "max"]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "decimals": 1,
+          "custom": {
+            "drawStyle": "points",
+            "pointSize": 2,
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "always",
+            "axisSoftMin": 0,
+            "spanNulls": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "ICMP"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "rgba(50, 116, 217, 0.3)"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "TCP"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "rgba(255, 120, 10, 0.3)"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "ICMP trend"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "TCP trend"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/ trend$/"
+            },
+            "properties": [
+              {
+                "id": "custom.drawStyle",
+                "value": "line"
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 3
+              },
+              {
+                "id": "custom.showPoints",
+                "value": "never"
+              }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by (path) (label_replace(max_over_time((probe_icmp_duration_seconds{phase=\"rtt\", instance=\"1.1.1.1\", service=~\"$path\"} > 0)[$__interval:10s]), \"path\", \"$1\", \"service\", \"blackbox-exporter-(.*)\"))",
+          "legendFormat": "ICMP"
+        },
+        {
+          "refId": "B",
+          "expr": "max by (path) (label_replace(quantile_over_time(0.5, (probe_icmp_duration_seconds{phase=\"rtt\", instance=\"1.1.1.1\", service=~\"$path\"} > 0)[$trend:10s]), \"path\", \"$1\", \"service\", \"blackbox-exporter-(.*)\"))",
+          "legendFormat": "ICMP trend"
+        },
+        {
+          "refId": "C",
+          "expr": "max by (path) (label_replace(max_over_time((probe_duration_seconds{job=~\"probe/o11y/.*-tcp\", instance=\"1.1.1.1:443\", service=~\"$path\"} and probe_success == 1)[$__interval:5s]), \"path\", \"$1\", \"service\", \"blackbox-exporter-(.*)\"))",
+          "legendFormat": "TCP"
+        },
+        {
+          "refId": "D",
+          "expr": "max by (path) (label_replace(quantile_over_time(0.5, (probe_duration_seconds{job=~\"probe/o11y/.*-tcp\", instance=\"1.1.1.1:443\", service=~\"$path\"} and probe_success == 1)[$trend:5s]), \"path\", \"$1\", \"service\", \"blackbox-exporter-(.*)\"))",
+          "legendFormat": "TCP trend"
+        }
+      ],
+      "repeat": "path",
+      "repeatDirection": "h",
+      "maxPerRow": 3
+    }
+  ]
+}
