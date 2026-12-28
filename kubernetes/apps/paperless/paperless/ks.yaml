@@ -1,0 +1,33 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: paperless
+spec:
+  components:
+    - ../../../../components/kopiur/backup
+  dependsOn:
+    - name: kopiur
+      namespace: kopiur-system
+    - name: onepassword
+      namespace: external-secrets
+    - name: rook-ceph-encryption
+      namespace: rook-ceph
+  interval: 1h
+  path: ./kubernetes/apps/paperless/paperless/app
+  postBuild:
+    substitute:
+      APP: paperless
+      KOPIUR_CACHE_STORAGECLASS: ceph-block-encrypted
+      KOPIUR_CAPACITY: 100Gi
+      KOPIUR_REPOSITORY: paperless
+      KOPIUR_REPOSITORY_KIND: Repository
+      KOPIUR_STORAGECLASS: ceph-block-encrypted
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+  targetNamespace: paperless
+  wait: false

@@ -7,21 +7,24 @@ with it. Runs nightly at 09:00 UTC, after the 08:00 UTC CNPG base backups.
 | ----------------------------------- | --------------------- | -------------------------------------------- | --------------------------------------------- |
 | kopiur (kopia) repository, app PVCs | S3 bucket `backups`   | `s3/backups`                                 | this CronJob, 09:00 UTC                       |
 | CNPG WAL archive and base backups   | S3 bucket `cnpg`      | `s3/cnpg`                                    | this CronJob, 09:00 UTC                       |
+| Paperless kopia repository          | S3 bucket `paperless` | `s3/paperless`                               | this CronJob, 09:00 UTC                       |
 | OpenCloud user files                | NFS share `opencloud` | `restic/opencloud` (restic repository)       | `opencloud-backup` in `selfhosted`, 09:30 UTC |
+| Paperless document export           | Ceph (encrypted)      | `restic/paperless` (restic repository)       | `paperless-backup` in `paperless`, 09:45 UTC  |
 
 The buckets are copied with `rclone sync`, so deletions are mirrored too. kopia and barman prune their own
 buckets, which is expected, but a bucket emptied by mistake would be emptied here on the next run. History
 comes from Btrfs snapshots of the `fastnas-backup` share on slownas (Snapshot Replication, daily, after
 10:00 UTC, kept 30 days).
 
-All three use the `kopiur` 1Password item: the S3 keys, and `KOPIA_PASSWORD` for both the kopia and the
-restic repositories.
+All of them use the S3 keys in the `kopiur` 1Password item, and its `KOPIA_PASSWORD` for the kopia and restic
+repositories. The exception is Paperless, whose two repositories use `PAPERLESS_BACKUP_PASSWORD` from the
+`paperless` item.
 
 ## Alerts
 
 A failed run fires `KubeJobFailed` (kube-prometheus). `prometheusrule.yaml` covers runs that stop happening
-for both CronJobs: `FastnasBackupStale` when one hasn't succeeded in 26h, and `FastnasBackupMissing` when
-one has been deleted or never succeeded.
+for all three CronJobs: `FastnasBackupStale` when one hasn't succeeded in 26h, and `FastnasBackupMissing`
+when one has been deleted or never succeeded.
 
 ## Run it now
 
@@ -42,6 +45,7 @@ is only needed when fastnas's copy is gone or damaged.
 | --------------------------------- | ----------------------- | --------------------------------------------------------------------------- |
 | One app's PVC                     | kopiur on fastnas       | kopiur (below)                                                              |
 | The authentik database            | CNPG backups on fastnas | `security/authentik/README.md`                                              |
+| Paperless                         | kopiur or restic        | `paperless/paperless/README.md`                                             |
 | OpenCloud files                   | restic on slownas       | `selfhosted/opencloud/README.md`                                            |
 | fastnas itself, or a bucket on it | `s3/` on slownas        | [Rebuild fastnas's buckets](#rebuild-fastnass-buckets), then the rows above |
 
@@ -69,7 +73,7 @@ To go back further than the latest snapshot, set `spec.source.fromPolicy.offset`
 
     ```sh
     kubectl create job -n kopiur-system fastnas-restore --from=cronjob/fastnas-mirror --dry-run=client -o yaml \
-      | yq '.spec.template.spec.containers[0].command = ["/bin/sh", "-c", "set -e; for b in backups cnpg; do rclone mkdir fastnas:$b; rclone sync /backup/s3/$b fastnas:$b --fast-list --transfers 8 --stats-one-line --stats 1m; done"]' \
+      | yq '.spec.template.spec.containers[0].command = ["/bin/sh", "-c", "set -e; for b in backups cnpg paperless; do rclone mkdir fastnas:$b; rclone sync /backup/s3/$b fastnas:$b --fast-list --transfers 8 --stats-one-line --stats 1m; done"]' \
       | kubectl apply -f -
     kubectl logs -n kopiur-system job/fastnas-restore -f
     ```

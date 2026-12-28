@@ -11,7 +11,7 @@ spec:
         # KubeJobFailed covers a run that fails; these cover runs that stop happening (suspended, deleted, stuck)
         - alert: FastnasBackupStale
           expr: |-
-            time() - kube_cronjob_status_last_successful_time{cronjob=~"fastnas-mirror|opencloud-backup"} > 26 * 3600
+            time() - kube_cronjob_status_last_successful_time{cronjob=~"fastnas-mirror|opencloud-backup|paperless-backup"} > 26 * 3600
           for: 15m
           annotations:
             summary: >-
@@ -23,6 +23,7 @@ spec:
           expr: |-
             absent(kube_cronjob_status_last_successful_time{namespace="kopiur-system", cronjob="fastnas-mirror"})
             or absent(kube_cronjob_status_last_successful_time{namespace="selfhosted", cronjob="opencloud-backup"})
+            or absent(kube_cronjob_status_last_successful_time{namespace="paperless", cronjob="paperless-backup"})
           for: 1h
           annotations:
             summary: >-

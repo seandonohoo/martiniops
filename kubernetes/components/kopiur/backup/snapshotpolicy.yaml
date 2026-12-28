@@ -11,13 +11,13 @@ spec:
     cache:
       capacity: ${KOPIUR_CAPACITY:=5Gi}
       mode: Persistent
-      storageClassName: openebs-hostpath
+      storageClassName: ${KOPIUR_CACHE_STORAGECLASS:=openebs-hostpath}
     securityContext:
       runAsUser: ${KOPIUR_PUID:=1000}
       runAsGroup: ${KOPIUR_PGID:=1000}
   repository:
-    kind: ClusterRepository
-    name: fastnas
+    kind: ${KOPIUR_REPOSITORY_KIND:=ClusterRepository}
+    name: ${KOPIUR_REPOSITORY:=fastnas}
   retention:
     keepLatest: 3
     keepHourly: 24

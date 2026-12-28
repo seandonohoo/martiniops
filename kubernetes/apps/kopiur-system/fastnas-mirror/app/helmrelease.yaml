@@ -48,7 +48,7 @@ spec:
               - -c
               - |
                 set -e
-                for bucket in backups cnpg; do
+                for bucket in backups cnpg paperless; do
                   rclone sync "fastnas:$bucket" "/backup/s3/$bucket" --fast-list --transfers 8 --stats-one-line --stats 1m
                 done
             securityContext:

@@ -1,0 +1,23 @@
+---
+# Its own bucket rather than a prefix in `backups`: kopia's pack blobs are named p…, so the main
+# repository's cleanup could treat a paperless/ prefix as its own unreferenced data and delete it.
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kopiur.home-operations.com/repository_v1alpha1.json
+apiVersion: kopiur.home-operations.com/v1alpha1
+kind: Repository
+metadata:
+  name: paperless
+spec:
+  backend:
+    s3:
+      auth:
+        secretRef:
+          name: paperless-backup-secret
+      bucket: paperless
+      endpoint: fastnas.martinirossi.net:8333
+      region: us-east-1
+      tls:
+        disableTls: true
+  encryption:
+    passwordSecretRef:
+      name: paperless-backup-secret
+      key: BACKUP_PASSWORD

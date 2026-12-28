@@ -1,0 +1,14 @@
+---
+# ceph-csi looks this ConfigMap up by name. Each volume gets its own random LUKS key, stored in the RBD
+# image's metadata and wrapped with the passphrase in ceph-encryption-secret.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: csi-kms-connection-details
+data:
+  luks-metadata: |-
+    {
+      "encryptionKMSType": "metadata",
+      "secretName": "ceph-encryption-secret",
+      "secretNamespace": "rook-ceph"
+    }

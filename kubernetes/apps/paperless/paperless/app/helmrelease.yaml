@@ -1,0 +1,300 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: paperless
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: paperless
+  interval: 1h
+  values:
+    networkpolicies:
+      # Only the internal gateway gets in, and only Authentik (through the external gateway) is reachable.
+      # Not even DNS: Authentik's address is pinned in hostAliases and Valkey is on localhost.
+      paperless:
+        type: cilium
+        controller: paperless
+        ingress:
+          - fromEndpoints:
+              - matchLabels:
+                  k8s:io.kubernetes.pod.namespace: network
+                  gateway.networking.k8s.io/gateway-name: envoy-internal
+            toPorts:
+              - ports:
+                  - port: "8000"
+                    protocol: TCP
+        egress:
+          - toEndpoints:
+              - matchLabels:
+                  k8s:io.kubernetes.pod.namespace: network
+                  gateway.networking.k8s.io/gateway-name: envoy-external
+            toPorts:
+              - ports:
+                  - port: "10443"
+                    protocol: TCP
+      # The backup only needs its volumes, which the node mounts. An empty rule denies everything.
+      backup:
+        type: cilium
+        controller: backup
+        ingress:
+          - {}
+        egress:
+          - {}
+    controllers:
+      paperless:
+        annotations:
+          reloader.stakater.com/auto: "true"
+        strategy: Recreate
+        pod:
+          hostAliases:
+            - ip: 10.26.10.200 # envoy-external
+              hostnames:
+                - auth.martiniops.com
+        containers:
+          app:
+            image: &image
+              repository: ghcr.io/paperless-ngx/paperless-ngx
+              tag: 3.6.3@sha256:51992fd0d2b070a52c55b389025ee13d80991f05828f3c07b360e15d6a58b517
+            env:
+              S6_READ_ONLY_ROOT: "1"
+              PAPERLESS_URL: https://paperless.martiniops.com
+              PAPERLESS_TIME_ZONE: America/Chicago
+              PAPERLESS_DBENGINE: &dbEngine sqlite
+              PAPERLESS_DATA_DIR: &dataDir /data/data
+              PAPERLESS_MEDIA_ROOT: &mediaDir /data/media
+              PAPERLESS_REDIS: redis://127.0.0.1:6379
+              # Readable names, so the restic export can be browsed without Paperless
+              PAPERLESS_FILENAME_FORMAT: &filenameFormat "{{ `{{ created_year }}/{{ correspondent }}/{{ title }}` }}"
+              PAPERLESS_OCR_LANGUAGE: eng
+              # Uploads only (browser, app); a watched folder would hold scans unencrypted
+              PAPERLESS_CONSUMER_DISABLE: "true"
+              # Envoy terminates TLS and is the only client the network policy lets in
+              PAPERLESS_PROXY_SSL_HEADER: '["HTTP_X_FORWARDED_PROTO", "https"]'
+              PAPERLESS_ALLAUTH_TRUSTED_PROXY_COUNT: "1"
+              # Authentik is the only login, and decides who gets in (group bindings on the application)
+              PAPERLESS_APPS: allauth.socialaccount.providers.openid_connect
+              PAPERLESS_ACCOUNT_ALLOW_SIGNUPS: "false"
+              PAPERLESS_DISABLE_REGULAR_LOGIN: "true"
+              PAPERLESS_REDIRECT_LOGIN_TO_SSO: "true"
+              PAPERLESS_SOCIALACCOUNT_ALLOW_SIGNUPS: "true"
+              PAPERLESS_SOCIAL_AUTO_SIGNUP: "true"
+              # Re-applied on every login
+              PAPERLESS_SOCIAL_ACCOUNT_SYNC_SUPERUSER_GROUP: paperlessAdmin
+              PAPERLESS_LOGOUT_REDIRECT_URL: https://auth.martiniops.com/application/o/paperless/end-session/
+            envFrom:
+              - secretRef:
+                  name: paperless-secret
+            probes:
+              liveness: &probe
+                enabled: true
+                custom: true
+                spec:
+                  httpGet: &probeGet
+                    path: /
+                    port: &port 8000
+                    httpHeaders:
+                      - name: Host
+                        value: localhost
+                  periodSeconds: 30
+                  timeoutSeconds: 10
+                  failureThreshold: 5
+              readiness: *probe
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet: *probeGet
+                  periodSeconds: 10
+                  timeoutSeconds: 10
+                  failureThreshold: 60
+            securityContext: &securityContext
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: { drop: ["ALL"] }
+            resources:
+              requests:
+                cpu: 100m
+                memory: 1Gi
+              limits:
+                memory: 4Gi
+          # Task queue. In memory only, so nothing about the documents is written to disk.
+          valkey:
+            image:
+              repository: docker.io/valkey/valkey
+              tag: 9.1.5-alpine@sha256:c2047d12bffb8c00e1aafbb2b64322250bc3ca09a3da7e0cb740d678969e94bc
+            command:
+              - valkey-server
+              - --bind
+              - 127.0.0.1
+              - --save
+              - ""
+              - --appendonly
+              - "no"
+            securityContext: *securityContext
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                memory: 256Mi
+      # Nightly export of the documents and their metadata into an encrypted restic repository on slownas,
+      # readable without the cluster (see README)
+      backup:
+        type: cronjob
+        cronjob:
+          schedule: 45 9 * * *
+          backoffLimit: 0
+          concurrencyPolicy: Forbid
+          successfulJobsHistory: 1
+          failedJobsHistory: 1
+          ttlSecondsAfterFinished: 86400
+        pod:
+          restartPolicy: Never
+          # The PVC is RWO, so this has to run on the node Paperless is on
+          affinity:
+            podAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                - topologyKey: kubernetes.io/hostname
+                  labelSelector:
+                    matchLabels:
+                      app.kubernetes.io/name: paperless
+                      app.kubernetes.io/controller: paperless
+        initContainers:
+          export:
+            image: *image
+            workingDir: /usr/src/paperless/src
+            command:
+              - /bin/sh
+              - -c
+              - |
+                set -e
+                mkdir -p /work/export
+                exec python3 manage.py document_exporter /work/export \
+                  --use-filename-format --use-folder-prefix --no-progress-bar
+            env:
+              PAPERLESS_DBENGINE: *dbEngine
+              PAPERLESS_DATA_DIR: *dataDir
+              PAPERLESS_MEDIA_ROOT: *mediaDir
+              PAPERLESS_FILENAME_FORMAT: *filenameFormat
+              PAPERLESS_SECRET_KEY:
+                valueFrom:
+                  secretKeyRef:
+                    name: paperless-secret
+                    key: PAPERLESS_SECRET_KEY
+            securityContext: *securityContext
+            resources:
+              requests:
+                cpu: 50m
+                memory: 256Mi
+              limits:
+                memory: 2Gi
+        containers:
+          app:
+            image:
+              repository: docker.io/restic/restic
+              tag: 0.20.0@sha256:93999df80d4ac6cb148e82d2ef1fe6a81996f17ff535e772723538211b31555a
+            env:
+              RESTIC_REPOSITORY: /backup/restic/paperless
+              RESTIC_CACHE_DIR: /tmp/restic-cache
+              RESTIC_PASSWORD:
+                valueFrom:
+                  secretKeyRef:
+                    name: paperless-backup-secret
+                    key: BACKUP_PASSWORD
+            # Fixed --host: the pod's hostname changes every run, and forget groups snapshots by host
+            command:
+              - /bin/sh
+              - -c
+              - |
+                set -e
+                restic cat config >/dev/null 2>&1 || restic init
+                restic backup /work/export --host paperless
+                restic forget --host paperless --keep-daily 7 --keep-weekly 4 --keep-monthly 12 --prune
+            securityContext: *securityContext
+            resources:
+              requests:
+                cpu: 50m
+                memory: 128Mi
+              limits:
+                memory: 1Gi
+    defaultPodOptions:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: { type: RuntimeDefault }
+    service:
+      app:
+        controller: paperless
+        ports:
+          http:
+            port: *port
+    route:
+      app:
+        hostnames:
+          - paperless.martiniops.com
+        parentRefs:
+          - name: envoy-internal
+            namespace: network
+    persistence:
+      # Documents, SQLite database, search index and /tmp. The nodes' own disks aren't encrypted, so nothing
+      # that touches a document may use an emptyDir on them.
+      data:
+        existingClaim: "{{ .Release.Name }}"
+        advancedMounts:
+          paperless:
+            app:
+              - path: /data
+                subPath: paperless
+              - path: /tmp
+                subPath: tmp
+          backup:
+            export:
+              - path: /data
+                subPath: paperless
+      # Throwaway encrypted volume for the plaintext export, deleted with the job's pod
+      work:
+        type: custom
+        volumeSpec:
+          ephemeral:
+            volumeClaimTemplate:
+              spec:
+                accessModes: ["ReadWriteOnce"]
+                storageClassName: ceph-block-encrypted
+                resources:
+                  requests:
+                    storage: 100Gi # keep in step with KOPIUR_CAPACITY in ks.yaml; it holds a full copy
+        advancedMounts:
+          backup:
+            export: &workMounts
+              - path: /work
+                subPath: work
+              - path: /tmp
+                subPath: tmp
+            app: *workMounts
+      fastnas-backup:
+        existingClaim: paperless-fastnas-backup
+        advancedMounts:
+          backup:
+            app:
+              - path: /backup
+      run:
+        type: emptyDir
+        medium: Memory
+        advancedMounts:
+          paperless:
+            app:
+              - path: /run
+      fontconfig:
+        type: emptyDir
+        medium: Memory
+        advancedMounts:
+          paperless:
+            app:
+              - path: /var/cache/fontconfig

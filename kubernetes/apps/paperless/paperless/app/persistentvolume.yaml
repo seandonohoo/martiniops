@@ -1,0 +1,32 @@
+---
+# Static PV because the namespace's restricted pod security doesn't allow inline nfs volumes
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: paperless-fastnas-backup
+spec:
+  capacity:
+    storage: 1Ti
+  accessModes:
+    - ReadWriteMany
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  claimRef:
+    name: paperless-fastnas-backup
+    namespace: paperless
+  nfs:
+    server: 10.26.10.20
+    path: /volume1/fastnas-backup
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: paperless-fastnas-backup
+spec:
+  accessModes:
+    - ReadWriteMany
+  resources:
+    requests:
+      storage: 1Ti
+  storageClassName: ""
+  volumeName: paperless-fastnas-backup
