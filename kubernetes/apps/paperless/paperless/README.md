@@ -113,6 +113,8 @@ about 200 GB, consider moving only the document files to fastnas, which would le
 
 ## Scanner
 
+![How a document gets from the scanner into Paperless and its views](document-flow.png)
+
 The Brother ADS-3300W (fixed IP `10.26.50.120`) sends scans over SFTP to the `scanner` container, which writes
 them to `/scan` on the encrypted volume. Paperless imports them from there and deletes the originals. The
 login can only add files; it can't read, change or delete anything, and the network policy only lets the
