@@ -1,0 +1,43 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/monitoring.coreos.com/prometheusrule_v1.json
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: ups-rules
+spec:
+  groups:
+    - name: ups.rules
+      rules:
+        # UPSs monitored through NUT in Home Assistant (see scrapeconfig.yaml). Grouped per UPS, named
+        # from the friendly name ("Desk UPS Load" -> "Desk UPS"), so one outage is one alert.
+        # The alarms and transfer reason sensors are unavailable on a healthy UPS, so they're left out.
+        - alert: UPSSensorsUnavailable
+          expr: |
+            count by (ups) (
+              label_replace(
+                bwood_entity_available{entity=~"sensor\\..*ups_.*", entity!~".*_(alarms|transfer_reason)"} == 0,
+                "ups", "$1", "friendly_name", "(?i)(.*?ups) .*"
+              )
+            ) > 0
+          annotations:
+            summary: >-
+              {{ $labels.ups }} has {{ $value }} unavailable sensors in Home Assistant, check NUT on its host
+          for: 15m
+          labels:
+            severity: critical
+
+        # Home Assistant doesn't export the status text (OL/OB), so this goes by input voltage: outside
+        # roughly 88-139 V the UPSs run on battery. No `for`, since NUT is only polled every minute and
+        # the rack UPS has about 15 minutes of runtime.
+        - alert: UPSSwitchedToBattery
+          expr: |
+            label_replace(
+              bwood_sensor_voltage_v{entity=~"sensor\\..*ups_input_voltage"} < 90
+                or bwood_sensor_voltage_v{entity=~"sensor\\..*ups_input_voltage"} > 138,
+              "ups", "$1", "friendly_name", "(?i)(.*?ups) .*"
+            )
+          annotations:
+            summary: >-
+              {{ $labels.ups }} is running on battery, input is {{ $value }} V
+          labels:
+            severity: critical

@@ -9,6 +9,7 @@ resources:
   - ./grafanadashboard-ups.yaml
   - ./helmrelease.yaml
   - ./ocirepository.yaml
+  - ./prometheusrule.yaml
   - ./scrapeconfig.yaml
 configMapGenerator:
   - name: flux-metrics-configmap
