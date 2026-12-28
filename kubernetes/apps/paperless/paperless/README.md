@@ -34,7 +34,8 @@ Later: import whatever is in the existing `paperless` share on slownas, and encr
 | No egress except Authentik, not even DNS               | A malicious PDF that exploits the OCR tools has nowhere to send anything. Authentik's address is pinned in `hostAliases`               |
 | Valkey in the same pod, memory only                    | No network exposure and nothing on disk                                                                                                |
 | Own bucket and backup password                         | The password shared by the other apps can't open these backups                                                                         |
-| Uploads only: no watched folder, mail import or AI     | A scan folder on the NAS would hold documents unencrypted. Upload from a browser or a phone app instead                                |
+| Scanner uploads over SFTP into the encrypted volume    | A scan folder on the NAS would hold documents unencrypted. See [Scanner](#scanner)                                                     |
+| No mail import or AI                                   | Neither is needed, and both would need egress                                                                                          |
 
 ### What this protects against
 
@@ -57,7 +58,9 @@ op item create --vault home-infra-vault --category "Secure Note" --title paperle
   "PAPERLESS_SECRET_KEY[password]=$(openssl rand -hex 48)" \
   "PAPERLESS_BACKUP_PASSWORD[password]=$(openssl rand -hex 24)" \
   "PAPERLESS_CLIENT_ID[text]=$(openssl rand -hex 20)" \
-  "PAPERLESS_CLIENT_SECRET[password]=$(openssl rand -hex 48)"
+  "PAPERLESS_CLIENT_SECRET[password]=$(openssl rand -hex 48)" \
+  "PAPERLESS_SCANNER_PASSWORD[password]=$(openssl rand -hex 12)" \
+  "PAPERLESS_SCANNER_HOST_KEY[password]=$(cd "$(mktemp -d)" && ssh-keygen -q -t rsa -b 3072 -N '' -f key && base64 <key | tr -d '\n')"
 ```
 
 **Never change `CEPH_ENCRYPTION_PASSPHRASE` or `PAPERLESS_BACKUP_PASSWORD` in 1Password on their own.** The
@@ -107,6 +110,36 @@ kubectl create job -n kopiur-system paperless-bucket --from=cronjob/fastnas-mirr
 The `paperless` volume is 100Gi. To grow it, raise `KOPIUR_CAPACITY` in `ks.yaml` and the backup's `work` volume
 in `helmrelease.yaml` together: the nightly export needs room for a full copy. Ceph volumes can't shrink. Past
 about 200 GB, consider moving only the document files to fastnas, which would leave them unencrypted there.
+
+## Scanner
+
+The Brother ADS-3300W (fixed IP `10.26.50.120`) sends scans over SFTP to the `scanner` container, which writes
+them to `/scan` on the encrypted volume. Paperless imports them from there and deletes the originals. The
+login can only add files; it can't read, change or delete anything, and the network policy only lets the
+scanner's address in.
+
+In the scanner's web page, **Scan > Scan to FTP/SFTP/Network > SFTP**, create two profiles:
+
+| Setting         | Normal scans                                         | Private scans |
+| --------------- | ---------------------------------------------------- | ------------- |
+| Profile name    | `Paperless`                                          | `Private`     |
+| Host address    | `10.26.10.124`                                       | same          |
+| Port            | `22`                                                 | same          |
+| Username        | `scanner`                                            | same          |
+| Auth. method    | Password (`PAPERLESS_SCANNER_PASSWORD` in 1Password) | same          |
+| Store directory | `paperless` (no leading slash)                       | `private`     |
+
+Use PDF, 300 dpi, two-sided, skip blank pages, one document per scan. If the scanner wants the server's
+public key: `ssh-keyscan -t rsa` only works from the scanner's address, so derive it from the private key in
+1Password with `base64 -d | ssh-keygen -y -f /dev/stdin`.
+
+These workflows live in Paperless's database, not in git:
+
+| Workflow                         | Does                                                                        |
+| -------------------------------- | --------------------------------------------------------------------------- |
+| Scanner: set owner               | Makes `seand` the owner; a scan without one is visible to every user        |
+| Scanner: mark private            | Adds the `private` tag to anything from `/scan/private`                     |
+| Share new uploads with household | Shares every new document with `household`, unless it has the `private` tag |
 
 ## Backups
 

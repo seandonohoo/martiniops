@@ -11,7 +11,7 @@ spec:
   interval: 1h
   values:
     networkpolicies:
-      # Only the internal gateway gets in, and only Authentik (through the external gateway) is reachable.
+      # Only the internal gateway and the scanner get in, and only Authentik (through the external gateway) is reachable.
       # Not even DNS: Authentik's address is pinned in hostAliases and Valkey is on localhost.
       paperless:
         type: cilium
@@ -24,6 +24,12 @@ spec:
             toPorts:
               - ports:
                   - port: "8000"
+                    protocol: TCP
+          - fromCIDR:
+              - 10.26.50.120/32 # Brother ADS-3300W, fixed IP in UniFi
+            toPorts:
+              - ports:
+                  - port: "2022"
                     protocol: TCP
         egress:
           - toEndpoints:
@@ -68,8 +74,10 @@ spec:
               # Readable names, so the restic export can be browsed without Paperless
               PAPERLESS_FILENAME_FORMAT: &filenameFormat "{{ `{{ created_year }}/{{ correspondent }}/{{ title }}` }}"
               PAPERLESS_OCR_LANGUAGE: eng
-              # Uploads only (browser, app); a watched folder would hold scans unencrypted
-              PAPERLESS_CONSUMER_DISABLE: "true"
+              # Scans arrive here from the scanner container, on the same encrypted volume
+              PAPERLESS_CONSUMPTION_DIR: /scan
+              PAPERLESS_CONSUMER_RECURSIVE: "true"
+              PAPERLESS_CONSUMER_IGNORE_PATTERNS: '["^\\.sftpgo-upload\\."]' # still being received
               # Envoy terminates TLS and is the only client the network policy lets in
               PAPERLESS_PROXY_SSL_HEADER: '["HTTP_X_FORWARDED_PROTO", "https"]'
               PAPERLESS_ALLAUTH_TRUSTED_PROXY_COUNT: "1"
@@ -137,6 +145,42 @@ spec:
               requests:
                 cpu: 10m
                 memory: 32Mi
+              limits:
+                memory: 256Mi
+          # SFTP server for the scanner. It can only see the drop folder, never the stored documents.
+          scanner:
+            image:
+              repository: ghcr.io/drakkan/sftpgo
+              tag: v2.8.0-alpine-slim@sha256:1c3cb9b154bcd3fbd34d5b8447860b875e322069f9c168a4037a84435e7ee74e
+            command:
+              - /bin/sh
+              - -c
+              - |
+                set -e
+                mkdir -p /scan/paperless /scan/private
+                exec sftpgo serve
+            env:
+              SFTPGO_COMMON__UPLOAD_MODE: "1" # rename into place when complete, delete if interrupted
+              SFTPGO_DATA_PROVIDER__DRIVER: memory
+              SFTPGO_DATA_PROVIDER__NAME: /config/users.json
+              SFTPGO_HTTPD__BINDINGS__0__PORT: "0" # no web admin
+              SFTPGO_SFTPD__BINDINGS__0__PORT: &sftpPort 2022
+              SFTPGO_SFTPD__HOST_KEYS: /config/host_key
+              SFTPGO_SFTPD__ENABLED_SSH_COMMANDS: ""
+            probes:
+              liveness: &sftpProbe
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket:
+                    port: *sftpPort
+                  periodSeconds: 30
+              readiness: *sftpProbe
+            securityContext: *securityContext
+            resources:
+              requests:
+                cpu: 10m
+                memory: 64Mi
               limits:
                 memory: 256Mi
       # Nightly export of the documents and their metadata into an encrypted restic repository on slownas,
@@ -235,6 +279,16 @@ spec:
         ports:
           http:
             port: *port
+      scanner:
+        controller: paperless
+        type: LoadBalancer
+        annotations:
+          lbipam.cilium.io/ips: 10.26.10.124
+        externalTrafficPolicy: Local # keeps the scanner's address, which the network policy checks
+        ports:
+          sftp:
+            port: 22
+            targetPort: *sftpPort
     route:
       app:
         hostnames:
@@ -242,6 +296,10 @@ spec:
         parentRefs:
           - name: envoy-internal
             namespace: network
+        rules:
+          - backendRefs:
+              - identifier: app
+                port: *port
     persistence:
       # Documents, SQLite database, search index and /tmp. The nodes' own disks aren't encrypted, so nothing
       # that touches a document may use an emptyDir on them.
@@ -254,6 +312,11 @@ spec:
                 subPath: paperless
               - path: /tmp
                 subPath: tmp
+              - path: /scan
+                subPath: scan
+            scanner:
+              - path: /scan
+                subPath: scan
           backup:
             export:
               - path: /data
@@ -278,6 +341,15 @@ spec:
               - path: /tmp
                 subPath: tmp
             app: *workMounts
+      scanner-config:
+        type: secret
+        name: paperless-scanner-secret
+        defaultMode: 0440
+        advancedMounts:
+          paperless:
+            scanner:
+              - path: /config
+                readOnly: true
       fastnas-backup:
         existingClaim: paperless-fastnas-backup
         advancedMounts:
