@@ -1,0 +1,63 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/monitoring.coreos.com/prometheusrule_v1.json
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: kopiur-backup-rules
+spec:
+  groups:
+    # Used instead of the chart's own rules, whose KopiurSnapshotFailed alerts once per failed hourly run.
+    # New apps are covered automatically once they have a SnapshotPolicy and a first run.
+    - name: kopiur-backup.rules
+      rules:
+        - alert: KopiurAppBackupStale
+          expr: |-
+            time() - max by (namespace, policy) (kopiur_policy_last_backup_success_timestamp_seconds) > 4 * 3600
+          for: 15m
+          annotations:
+            summary: >-
+              Hourly backup of {{ $labels.namespace }}/{{ $labels.policy }} last succeeded {{ $value | humanizeDuration }} ago
+          labels:
+            severity: warning
+
+        # A policy with no successful snapshot has no success timestamp, so KopiurAppBackupStale can't see it
+        - alert: KopiurAppBackupNeverSucceeded
+          expr: |-
+            max by (namespace, policy) (
+              label_replace(kopiur_snapshot_consecutive_failures, "policy", "$1", "name", "(.+)")
+            ) >= 3
+            unless on (namespace, policy) kopiur_policy_last_backup_success_timestamp_seconds
+          for: 15m
+          annotations:
+            summary: >-
+              Hourly backup of {{ $labels.namespace }}/{{ $labels.policy }} keeps failing and has no successful snapshot
+          labels:
+            severity: warning
+
+        # The app's volume still exists but kopiur stopped reporting on its backups, e.g. the policy was deleted
+        - alert: KopiurAppBackupMissing
+          expr: |-
+            (
+              max by (namespace, policy) (last_over_time(kopiur_policy_last_backup_success_timestamp_seconds[7d]))
+              unless on (namespace, policy) kopiur_policy_last_backup_success_timestamp_seconds
+            )
+            and on (namespace, policy)
+              label_replace(kube_persistentvolumeclaim_info, "policy", "$1", "persistentvolumeclaim", "(.+)")
+            unless on () absent(kopiur_policy_last_backup_success_timestamp_seconds)
+          for: 1h
+          annotations:
+            summary: >-
+              {{ $labels.namespace }}/{{ $labels.policy }} still has a volume but no longer reports any backups
+          labels:
+            severity: warning
+
+        # Without these metrics none of the alerts above can fire
+        - alert: KopiurBackupMetricsAbsent
+          expr: |-
+            absent(kopiur_policy_last_backup_success_timestamp_seconds)
+          for: 30m
+          annotations:
+            summary: >-
+              kopiur is not reporting any backups, so app backups may have stopped and can't be monitored
+          labels:
+            severity: critical
