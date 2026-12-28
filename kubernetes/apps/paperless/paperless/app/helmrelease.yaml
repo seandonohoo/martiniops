@@ -166,6 +166,8 @@ spec:
               SFTPGO_HTTPD__BINDINGS__0__PORT: "0" # no web admin
               SFTPGO_SFTPD__BINDINGS__0__PORT: &sftpPort 2022
               SFTPGO_SFTPD__HOST_KEYS: /config/host_key
+              # The ADS-3300W only knows ssh-rsa (SHA-1 signatures), which is off by default
+              SFTPGO_SFTPD__HOST_KEY_ALGORITHMS: rsa-sha2-512,rsa-sha2-256,ssh-rsa
               SFTPGO_SFTPD__ENABLED_SSH_COMMANDS: ""
             probes:
               liveness: &sftpProbe
