@@ -149,7 +149,7 @@ spec:
           concurrencyPolicy: Forbid
           successfulJobsHistory: 1
           failedJobsHistory: 1
-          ttlSecondsAfterFinished: 86400
+          ttlSecondsAfterFinished: 3600 # the export volume lives until the job is deleted
         pod:
           restartPolicy: Never
           # The PVC is RWO, so this has to run on the node Paperless is on

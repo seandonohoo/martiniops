@@ -13,9 +13,9 @@ Don't add real documents until every box is ticked.
 - [x] 1Password items created ([Secrets](#secrets))
 - [x] Authentik provider, application and groups created ([Authentik setup](#authentik-setup))
 - [x] `paperless` bucket created on fastnas ([Bucket](#bucket))
-- [ ] Deployed, and first sign-in done straight away (see the warning in
+- [x] Deployed, and first sign-in done straight away (see the warning in
       [Authentik setup](#authentik-setup))
-- [ ] Dummy document uploaded, then restored from both [kopiur](#roll-the-app-back-kopiur) and
+- [x] Dummy document uploaded, then restored from both [kopiur](#roll-the-app-back-kopiur) and
       [restic](#get-the-documents-without-the-cluster-restic)
 - [ ] Backup password and 1Password Emergency Kit on paper, away from the house
 - [ ] Offsite copy of `fastnas-backup` confirmed: a versioned, encrypted Hyper Backup job to B2 rather than
@@ -114,6 +114,9 @@ about 200 GB, consider moving only the document files to fastnas, which would le
 | ----------------------------------------------- | ----------------------------------------------------------------------- | ---------------- | ----------------------------- |
 | The whole volume (kopiur)                       | S3 bucket `paperless` on fastnas, mirrored to `s3/paperless` on slownas | Hourly           | 24 hourly, 7 daily, 4 weekly  |
 | Documents and metadata, readable names (restic) | `slownas:/volume1/fastnas-backup/restic/paperless`                      | Daily, 09:45 UTC | 7 daily, 4 weekly, 12 monthly |
+
+The `kopiur/sync` component flushes the volume to disk just before each kopiur snapshot. Without it, a document
+uploaded in the last ~30 seconds came back empty from a test restore.
 
 Both are encrypted with `PAPERLESS_BACKUP_PASSWORD`. Deleted documents also stay in Paperless's trash for 30
 days. `FastnasBackupStale` and `FastnasBackupMissing` cover the restic job.

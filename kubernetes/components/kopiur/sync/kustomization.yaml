@@ -1,0 +1,26 @@
+---
+# Flushes the app's volume to disk right before each snapshot. Without it, anything written in the last
+# ~30 seconds can still be in the node's memory, and is missing or empty in the snapshot.
+# List it after ../backup, which has the SnapshotPolicy this patches.
+# yaml-language-server: $schema=https://json.schemastore.org/kustomization
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+patches:
+  - target:
+      group: kopiur.home-operations.com
+      kind: SnapshotPolicy
+    patch: |-
+      - op: add
+        path: /spec/hooks
+        value:
+          beforeSnapshot:
+            - workloadExec:
+                podSelector:
+                  matchLabels:
+                    app.kubernetes.io/instance: ${APP}
+                    app.kubernetes.io/controller: ${APP}
+                container: app
+                command: ["sync", "-f", "${KOPIUR_SYNC_PATH:=/data}"]
+                timeout: 2m
+                # Still back up when the app is down
+                continueOnFailure: true
