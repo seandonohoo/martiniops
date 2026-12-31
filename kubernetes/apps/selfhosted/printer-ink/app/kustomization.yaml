@@ -8,7 +8,7 @@ resources:
 configMapGenerator:
   - name: printer-ink-configmap
     files:
-      - page.jpg=./resources/page.jpg
+      - page.jpg=./resources/page.jfif # Flux's source ignores .jpg files
       - print.py=./resources/print.py
 generatorOptions:
   disableNameSuffixHash: true
