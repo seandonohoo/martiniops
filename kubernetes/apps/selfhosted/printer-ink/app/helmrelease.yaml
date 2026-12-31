@@ -1,0 +1,76 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: printer-ink
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: printer-ink
+  interval: 1h
+  values:
+    # Prints a color page every week so the ink doesn't dry in the print heads. The printer can't report a
+    # missing color, so someone has to look at the page. KubeJobFailed alerts if it doesn't print.
+    controllers:
+      printer-ink:
+        type: cronjob
+        cronjob:
+          schedule: 0 10 * * 6
+          timeZone: America/Chicago
+          startingDeadlineSeconds: 21600 # still print if the cluster was down at 10:00
+          backoffLimit: 0 # a retry could print twice; print.py waits for the printer itself
+          concurrencyPolicy: Forbid
+          successfulJobsHistory: 1
+          failedJobsHistory: 1
+          ttlSecondsAfterFinished: 86400 # clears the alert after a day
+        pod:
+          restartPolicy: Never
+        containers:
+          app:
+            image:
+              repository: docker.io/library/python
+              tag: 3.14.11-alpine@sha256:9d944bbbe74e157fd2489f44c5217fdf29c5edde90a11f1a99626570ae0ce193
+            command: ["python3", "/config/print.py"]
+            env:
+              PRINTER_HOST: 10.26.1.228 # Canon G5000 series
+              PAGE: /config/page.jpg
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: { drop: ["ALL"] }
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                memory: 128Mi
+    defaultPodOptions:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile: { type: RuntimeDefault }
+    networkpolicies:
+      # Only the printer is reachable
+      printer-ink:
+        type: cilium
+        controller: printer-ink
+        ingress:
+          - {}
+        egress:
+          - toCIDR:
+              - 10.26.1.228/32
+            toPorts:
+              - ports:
+                  - port: "631"
+                    protocol: TCP
+    persistence:
+      config:
+        type: configMap
+        name: printer-ink-configmap
+        globalMounts:
+          - path: /config
+            readOnly: true

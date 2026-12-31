@@ -12,3 +12,4 @@ resources:
   - ./kopiur-repository-secret.yaml
   - ./bambuddy/ks.yaml
   - ./opencloud/ks.yaml
+  - ./printer-ink/ks.yaml
