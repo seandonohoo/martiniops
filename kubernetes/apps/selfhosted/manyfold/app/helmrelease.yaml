@@ -114,6 +114,76 @@ spec:
                 memory: 32Mi
               limits:
                 memory: 256Mi
+      # Nightly restic backup of the models and database to slownas. Separate from the hourly kopiur snapshots,
+      # which only go back 4 weeks: monthly snapshots here are kept forever, as some models can't be downloaded again.
+      backup:
+        type: cronjob
+        cronjob:
+          schedule: 15 9 * * *
+          backoffLimit: 0
+          concurrencyPolicy: Forbid
+          successfulJobsHistory: 1
+          failedJobsHistory: 1
+          ttlSecondsAfterFinished: 86400
+        pod:
+          restartPolicy: Never
+          # The PVC is RWO, so this has to run on the node Manyfold is on
+          affinity:
+            podAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                - topologyKey: kubernetes.io/hostname
+                  labelSelector:
+                    matchLabels:
+                      app.kubernetes.io/name: manyfold
+                      app.kubernetes.io/controller: manyfold
+        initContainers:
+          # Consistent copy of the live database
+          dump-database:
+            image: *image
+            workingDir: /app
+            command:
+              - bundle
+              - exec
+              - ruby
+              - -rsqlite3
+              - -e
+              - SQLite3::Database.new("/data/database/manyfold.sqlite3").execute("VACUUM INTO '/dump/manyfold.sqlite3'")
+            securityContext: *securityContext
+            resources:
+              requests:
+                cpu: 50m
+              limits:
+                memory: 512Mi
+        containers:
+          app:
+            image:
+              repository: docker.io/restic/restic
+              tag: 0.20.0@sha256:93999df80d4ac6cb148e82d2ef1fe6a81996f17ff535e772723538211b31555a
+            env:
+              RESTIC_REPOSITORY: /backup/restic/manyfold
+              RESTIC_CACHE_DIR: /tmp/restic-cache
+              RESTIC_PASSWORD:
+                valueFrom:
+                  secretKeyRef:
+                    name: kopiur-repository-secret
+                    key: KOPIA_PASSWORD
+            # Fixed --host: the pod's hostname changes every run, and forget groups snapshots by host.
+            # check re-reads a random 5% of the stored data each night to catch damage early.
+            command:
+              - /bin/sh
+              - -c
+              - |
+                set -e
+                restic cat config >/dev/null 2>&1 || restic init
+                restic backup /data --host manyfold
+                restic forget --host manyfold --keep-daily 14 --keep-weekly 8 --keep-monthly unlimited --prune
+                restic check --read-data-subset=5%
+            securityContext: *securityContext
+            resources:
+              requests:
+                cpu: 50m
+              limits:
+                memory: 1Gi
     defaultPodOptions:
       automountServiceAccountToken: false
       securityContext:
@@ -144,8 +214,41 @@ spec:
               - path: /data/database
                 subPath: database
               # Add this path as the library in Manyfold's UI
-              - path: /data/libraries/main
-                subPath: libraries/main
+              - path: &library /data/libraries/main
+                subPath: &librarySubPath libraries/main
+          backup:
+            dump-database:
+              - path: /data/database
+                subPath: database
+            app:
+              - path: *library
+                subPath: *librarySubPath
+                readOnly: true
+      # Takes the live database's place in the backup, so snapshots have the same layout as the PVC
+      dump:
+        type: emptyDir
+        advancedMounts:
+          backup:
+            dump-database:
+              - path: /dump
+            app:
+              - path: /data/database
+      fastnas-backup:
+        type: nfs
+        server: 10.26.10.20
+        path: /volume1/fastnas-backup
+        advancedMounts:
+          backup:
+            app:
+              - path: /backup
+      backup-tmp:
+        type: emptyDir
+        advancedMounts:
+          backup:
+            dump-database:
+              - path: /tmp
+            app:
+              - path: /tmp
       tmpfs:
         type: emptyDir
         advancedMounts:

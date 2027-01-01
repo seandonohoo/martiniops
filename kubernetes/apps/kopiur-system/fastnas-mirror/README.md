@@ -8,6 +8,7 @@ with it. Runs nightly at 09:00 UTC, after the 08:00 UTC CNPG base backups.
 | kopiur (kopia) repository, app PVCs | S3 bucket `backups`   | `s3/backups`                                 | this CronJob, 09:00 UTC                       |
 | CNPG WAL archive and base backups   | S3 bucket `cnpg`      | `s3/cnpg`                                    | this CronJob, 09:00 UTC                       |
 | Paperless kopia repository          | S3 bucket `paperless` | `s3/paperless`                               | this CronJob, 09:00 UTC                       |
+| Manyfold models and database        | Ceph                  | `restic/manyfold` (restic repository)        | `manyfold-backup` in `selfhosted`, 09:15 UTC  |
 | OpenCloud user files                | NFS share `opencloud` | `restic/opencloud` (restic repository)       | `opencloud-backup` in `selfhosted`, 09:30 UTC |
 | Paperless document export           | Ceph (encrypted)      | `restic/paperless` (restic repository)       | `paperless-backup` in `paperless`, 09:45 UTC  |
 
@@ -23,7 +24,7 @@ repositories. The exception is Paperless, whose two repositories use `PAPERLESS_
 ## Alerts
 
 A failed run fires `KubeJobFailed` (kube-prometheus). `prometheusrule.yaml` covers runs that stop happening
-for all three CronJobs: `FastnasBackupStale` when one hasn't succeeded in 26h, and `FastnasBackupMissing`
+for all four CronJobs: `FastnasBackupStale` when one hasn't succeeded in 26h, and `FastnasBackupMissing`
 when one has been deleted or never succeeded.
 
 ## Run it now
@@ -46,6 +47,7 @@ is only needed when fastnas's copy is gone or damaged.
 | One app's PVC                     | kopiur on fastnas       | kopiur (below)                                                              |
 | The authentik database            | CNPG backups on fastnas | `security/authentik/README.md`                                              |
 | Paperless                         | kopiur or restic        | `paperless/paperless/README.md`                                             |
+| Manyfold                          | kopiur or restic        | `selfhosted/manyfold/README.md`                                             |
 | OpenCloud files                   | restic on slownas       | `selfhosted/opencloud/README.md`                                            |
 | fastnas itself, or a bucket on it | `s3/` on slownas        | [Rebuild fastnas's buckets](#rebuild-fastnass-buckets), then the rows above |
 

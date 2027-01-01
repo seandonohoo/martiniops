@@ -2,8 +2,44 @@
 
 Manyfold at `https://manyfold.martiniops.com` (internal gateway), signing in through Authentik.
 
-The SQLite database and the model library (`/data/libraries/main`) share the `manyfold` PVC on `ceph-block`,
-backed up hourly by kopiur.
+The SQLite database and the model library (`/data/libraries/main`) share the `manyfold` PVC on `ceph-block`.
+
+## Backups
+
+| What                         | Where                                     | Kept                                        |
+| ---------------------------- | ----------------------------------------- | ------------------------------------------- |
+| Hourly kopiur snapshot       | fastnas, mirrored nightly to slownas      | 24 hourly, 7 daily, 4 weekly                |
+| `manyfold-backup`, 09:15 UTC | slownas, `fastnas-backup/restic/manyfold` | 14 daily, 8 weekly, **one a month forever** |
+
+The restic repository's password is `KOPIA_PASSWORD` from the `kopiur` 1Password item; changing it there locks
+you out of this repository until you `restic key add` the new one. Alerts are in `kopiur-system/fastnas-mirror`.
+
+### Restore
+
+Use kopiur for a recent rollback of the whole app (see `kopiur-system/fastnas-mirror/README.md`), and restic to
+get back a deleted model or go further back. This runs a restic script with the whole PVC mounted at `/data`:
+
+```sh
+manyfold_restic() {
+  kubectl create job -n selfhosted "$1" --from=cronjob/manyfold-backup --dry-run=client -o yaml \
+    | SCRIPT="$2" yq '.spec.template.spec |= (
+        del(.initContainers)
+        | .containers[0].command = ["/bin/sh", "-c", strenv(SCRIPT)]
+        | .containers[0].volumeMounts |= (map(select(.mountPath != "/data/*")) + [{"name": "data", "mountPath": "/data"}])
+      )' \
+    | kubectl apply -f -
+  kubectl wait -n selfhosted --for=jsonpath='{.status.ready}'=1 "job/$1" --timeout=2m
+  kubectl logs -n selfhosted "job/$1" -f
+}
+```
+
+**Get models back.** Find the folder, then restore it. Manyfold can stay up; rescan the library afterwards.
+
+```sh
+manyfold_restic manyfold-find 'restic snapshots; restic find --host manyfold "*part of the name*"'
+manyfold_restic manyfold-restore 'restic restore <snapshot ID> --target / --include "/data/libraries/main/<folder>"'
+kubectl delete job -n selfhosted manyfold-find manyfold-restore
+```
 
 ## Secrets
 
