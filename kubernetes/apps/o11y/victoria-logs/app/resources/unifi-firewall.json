@@ -729,7 +729,7 @@
     {
       "id": 11,
       "type": "table",
-      "title": "Top destination ports",
+      "title": "Top source ports",
       "gridPos": {
         "x": 16,
         "y": 14,
@@ -748,7 +748,7 @@
             "uid": "victorialogs"
           },
           "editorMode": "code",
-          "expr": "source:=\"unifi\" cef.name:=\"Blocked by Firewall\" cef.extension.UNIFIpolicyName:in($policy) | format if (\"cef.extension.dpt\":*) \"<cef.extension.proto>/<cef.extension.dpt>\" as port | format if (!\"cef.extension.dpt\":*) \"<cef.extension.proto>\" as port | stats by (port) sum(cef.extension.UNIFIflowCount) blocked | sort by (blocked desc) | limit 8 | format \"<port>\" as _msg | format \"<port>\" as name | fields _msg, name, blocked",
+          "expr": "source:=\"unifi\" cef.name:=\"Blocked by Firewall\" cef.extension.UNIFIpolicyName:in($policy) | format if (\"cef.extension.spt\":*) \"<cef.extension.proto>/<cef.extension.spt>\" as port | format if (!\"cef.extension.spt\":*) \"<cef.extension.proto>\" as port | stats by (port) sum(cef.extension.UNIFIflowCount) blocked | sort by (blocked desc) | limit 8 | format \"<port>\" as _msg | format \"<port>\" as name | fields _msg, name, blocked",
           "queryType": "instant",
           "maxLines": 8
         }
@@ -783,7 +783,7 @@
               "blocked": 1
             },
             "renameByName": {
-              "name": "Port",
+              "name": "Source port",
               "blocked": "Blocked"
             },
             "excludeByName": {}
@@ -863,7 +863,7 @@
             "uid": "victorialogs"
           },
           "editorMode": "code",
-          "expr": "source:=\"unifi\" cef.name:=\"Blocked by Firewall\" cef.extension.UNIFIpolicyName:in($policy) | format if (\"cef.extension.src\":*) \"<cef.extension.src>\" as client | format if (\"cef.extension.UNIFIsrcClientIp\":*) \"<cef.extension.UNIFIsrcClientIp>\" as client | format if (\"cef.extension.UNIFIsrcClientHostname\":*) \"<cef.extension.UNIFIsrcClientHostname>\" as client | format if (\"cef.extension.UNIFIsrcClientAlias\":*) \"<cef.extension.UNIFIsrcClientAlias>\" as client | format if (\"cef.extension.src\":*) \"<cef.extension.src>\" as src_ip | format if (\"cef.extension.UNIFIsrcClientIp\":*) \"<cef.extension.UNIFIsrcClientIp>\" as src_ip | format if (\"cef.extension.dst\":*) \"<cef.extension.dst>\" as destination | format if (\"cef.extension.UNIFIdstClientIp\":*) \"<cef.extension.UNIFIdstClientIp>\" as destination | format if (\"cef.extension.UNIFIdstClientHostname\":*) \"<cef.extension.UNIFIdstClientHostname>\" as destination | format if (\"cef.extension.UNIFIdstClientAlias\":*) \"<cef.extension.UNIFIdstClientAlias>\" as destination | format if (\"cef.extension.UNIFIdstDeviceName\":*) \"<cef.extension.UNIFIdstDeviceName>\" as destination | format if (\"cef.extension.dst\":*) \"<cef.extension.dst>\" as dst_ip | format if (\"cef.extension.UNIFIdstClientIp\":*) \"<cef.extension.UNIFIdstClientIp>\" as dst_ip | format if (\"cef.extension.UNIFIdstDeviceIp\":*) \"<cef.extension.UNIFIdstDeviceIp>\" as dst_ip | format if (\"cef.extension.dpt\":*) \"<cef.extension.proto>/<cef.extension.dpt>\" as port | format if (!\"cef.extension.dpt\":*) \"<cef.extension.proto>\" as port | format \"<cef.extension.UNIFIpolicyName>\" as policy | format \"<cef.extension.UNIFIsrcZone> → <cef.extension.UNIFIdstZone>\" as zones | format \"<cef.extension.UNIFIflowCount>\" as count | format \"<cef.extension.msg>\" as _msg | fields _time, _msg, client, src_ip, destination, dst_ip, port, policy, zones, count",
+          "expr": "source:=\"unifi\" cef.name:=\"Blocked by Firewall\" cef.extension.UNIFIpolicyName:in($policy) | format if (\"cef.extension.src\":*) \"<cef.extension.src>\" as client | format if (\"cef.extension.UNIFIsrcClientIp\":*) \"<cef.extension.UNIFIsrcClientIp>\" as client | format if (\"cef.extension.UNIFIsrcClientHostname\":*) \"<cef.extension.UNIFIsrcClientHostname>\" as client | format if (\"cef.extension.UNIFIsrcClientAlias\":*) \"<cef.extension.UNIFIsrcClientAlias>\" as client | format if (\"cef.extension.src\":*) \"<cef.extension.src>\" as src_ip | format if (\"cef.extension.UNIFIsrcClientIp\":*) \"<cef.extension.UNIFIsrcClientIp>\" as src_ip | format if (\"cef.extension.dst\":*) \"<cef.extension.dst>\" as destination | format if (\"cef.extension.UNIFIdstClientIp\":*) \"<cef.extension.UNIFIdstClientIp>\" as destination | format if (\"cef.extension.UNIFIdstClientHostname\":*) \"<cef.extension.UNIFIdstClientHostname>\" as destination | format if (\"cef.extension.UNIFIdstClientAlias\":*) \"<cef.extension.UNIFIdstClientAlias>\" as destination | format if (\"cef.extension.UNIFIdstDeviceName\":*) \"<cef.extension.UNIFIdstDeviceName>\" as destination | format if (\"cef.extension.dst\":*) \"<cef.extension.dst>\" as dst_ip | format if (\"cef.extension.UNIFIdstClientIp\":*) \"<cef.extension.UNIFIdstClientIp>\" as dst_ip | format if (\"cef.extension.UNIFIdstDeviceIp\":*) \"<cef.extension.UNIFIdstDeviceIp>\" as dst_ip | format if (\"cef.extension.spt\":*) \"<cef.extension.proto>/<cef.extension.spt>\" as port | format if (!\"cef.extension.spt\":*) \"<cef.extension.proto>\" as port | format \"<cef.extension.UNIFIpolicyName>\" as policy | format \"<cef.extension.UNIFIsrcZone> → <cef.extension.UNIFIdstZone>\" as zones | format \"<cef.extension.UNIFIflowCount>\" as count | format \"<cef.extension.msg>\" as _msg | fields _time, _msg, client, src_ip, destination, dst_ip, port, policy, zones, count",
           "queryType": "instant",
           "maxLines": 200
         }
@@ -915,9 +915,9 @@
               "Time": 0,
               "client": 1,
               "src_ip": 2,
-              "destination": 3,
-              "dst_ip": 4,
-              "port": 5,
+              "destination": 4,
+              "dst_ip": 5,
+              "port": 3,
               "policy": 6,
               "zones": 7,
               "count": 8
@@ -928,7 +928,7 @@
               "src_ip": "Source IP",
               "destination": "Destination",
               "dst_ip": "Destination IP",
-              "port": "Port",
+              "port": "Source port",
               "policy": "Policy",
               "zones": "Zones",
               "count": "Connections"
@@ -972,12 +972,12 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Port"
+              "options": "Source port"
             },
             "properties": [
               {
                 "id": "custom.width",
-                "value": 110
+                "value": 130
               }
             ]
           },
