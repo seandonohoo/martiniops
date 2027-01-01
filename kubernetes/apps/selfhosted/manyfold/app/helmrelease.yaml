@@ -1,0 +1,156 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: manyfold
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: manyfold
+  interval: 1h
+  values:
+    networkpolicies:
+      manyfold:
+        type: cilium
+        controller: manyfold
+        ingress:
+          - fromEndpoints:
+              - matchLabels:
+                  k8s:io.kubernetes.pod.namespace: network
+                  gateway.networking.k8s.io/gateway-name: envoy-internal
+            toPorts:
+              - ports:
+                  - port: "3214"
+                    protocol: TCP
+    controllers:
+      manyfold:
+        annotations:
+          reloader.stakater.com/auto: "true"
+        initContainers:
+          # Ruby refuses to use a world-writable temp dir, which is how emptyDir subPaths are created
+          chmod-tmpdirs:
+            image: &image
+              repository: ghcr.io/bjw-s-labs/manyfold
+              tag: 0.157.0@sha256:9b795acc00c1a270ef1c989e5d8efda5d2689d41dc522443d88106638b205320
+            command:
+              - /bin/sh
+              - -c
+              - chmod o-rwx /tmp /app/tmp /app/log
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              runAsUser: 0
+              capabilities: { drop: ["ALL"] }
+        containers:
+          app:
+            image: *image
+            env:
+              DATABASE_URL: sqlite3:/data/database/manyfold.sqlite3
+              # Single-user mode: no login, everyone who can reach the internal gateway is the admin
+              MULTIUSER: disabled
+              REGISTRATION: disabled
+              PORT: &port 3214
+              # Envoy terminates TLS
+              PUBLIC_HOSTNAME: &host manyfold.martiniops.com
+              HTTPS_ONLY: enabled
+              REDIS_URL: redis://127.0.0.1:6379
+            envFrom:
+              - secretRef:
+                  name: manyfold-secret
+            probes:
+              liveness:
+                enabled: true
+                spec:
+                  periodSeconds: 30
+                  timeoutSeconds: 5
+                  failureThreshold: 5
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /health
+                    port: *port
+                  periodSeconds: 10
+                  timeoutSeconds: 5
+                  failureThreshold: 5
+              startup:
+                enabled: true
+                spec:
+                  failureThreshold: 60
+                  periodSeconds: 10
+            securityContext: &securityContext
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: { drop: ["ALL"] }
+            resources:
+              requests:
+                cpu: 50m
+                memory: 1Gi
+              limits:
+                memory: 3Gi
+          # Cache and job queue, in memory only. Jobs lost in a restart are redone by rescanning the library.
+          valkey:
+            image:
+              repository: docker.io/valkey/valkey
+              tag: 9.2.2-alpine@sha256:63acba13b60aa26caba528dd1db935fc635607daf043cd49f76162187059784c
+            command:
+              - valkey-server
+              - --bind
+              - 127.0.0.1
+              - --save
+              - ""
+              - --appendonly
+              - "no"
+            securityContext: *securityContext
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                memory: 256Mi
+    defaultPodOptions:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: { type: RuntimeDefault }
+    service:
+      app:
+        controller: manyfold
+        ports:
+          http:
+            port: *port
+    route:
+      app:
+        hostnames:
+          - *host
+        parentRefs:
+          - name: envoy-internal
+            namespace: network
+    persistence:
+      data:
+        existingClaim: "{{ .Release.Name }}"
+        advancedMounts:
+          manyfold:
+            app:
+              - path: /data/database
+                subPath: database
+              # Add this path as the library in Manyfold's UI
+              - path: /data/libraries/main
+                subPath: libraries/main
+      tmpfs:
+        type: emptyDir
+        advancedMounts:
+          manyfold:
+            chmod-tmpdirs: &tmpdirs
+              - path: /tmp
+                subPath: host-tmp
+              - path: /app/tmp
+                subPath: app-tmp
+              - path: /app/log
+                subPath: app-log
+            app: *tmpdirs

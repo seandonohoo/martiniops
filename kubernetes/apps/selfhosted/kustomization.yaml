@@ -11,5 +11,6 @@ resources:
   - ./namespace.yaml
   - ./kopiur-repository-secret.yaml
   - ./bambuddy/ks.yaml
+  - ./manyfold/ks.yaml
   - ./opencloud/ks.yaml
   - ./printer-ink/ks.yaml
