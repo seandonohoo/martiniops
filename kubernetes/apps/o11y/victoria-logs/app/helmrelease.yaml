@@ -33,3 +33,11 @@ spec:
             namespace: network
       serviceMonitor:
         enabled: true
+      syslog:
+        udp:
+          - name: syslog-udp
+            value: :5514 # non-root, so it can't bind 514; syslog-service.yaml maps 514 to it
+            streamFields: '["hostname"]'
+            extraFields: '{"source":"unifi"}'
+            useLocalTimestamp: true # syslog timestamps carry no timezone
+            useRemoteIP: true

@@ -1,0 +1,24 @@
+---
+# Receives syslog from the UniFi gateway. Separate from the chart's service, which is
+# headless and would also expose the unauthenticated HTTP port.
+apiVersion: v1
+kind: Service
+metadata:
+  name: victoria-logs-syslog
+  annotations:
+    lbipam.cilium.io/ips: 10.26.10.125
+spec:
+  type: LoadBalancer
+  externalTrafficPolicy: Local # keeps the sender's address for remote_ip
+  loadBalancerSourceRanges: # the gateway's own addresses
+    - 10.26.1.1/32
+    - 10.26.10.1/32
+  selector:
+    app: server
+    app.kubernetes.io/instance: victoria-logs
+    app.kubernetes.io/name: victoria-logs-single
+  ports:
+    - name: syslog-udp
+      port: 514
+      targetPort: syslog-udp
+      protocol: UDP
