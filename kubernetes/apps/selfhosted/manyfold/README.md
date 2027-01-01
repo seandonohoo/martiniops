@@ -33,8 +33,17 @@ sign in.
 
 ## First sign-in
 
+On an empty database, create the library before signing in. Until one exists, Manyfold drops every Authentik
+sign-in and sends you back to the sign-in page
+([manyfold#7819](https://github.com/manyfold3d/manyfold/issues/7819)). The restart makes every process load it:
+
+```sh
+kubectl exec -n selfhosted deploy/manyfold -c app -- sh -c \
+  'cd /app && bin/manyfold libraries create --name=main --path=/data/libraries/main'
+kubectl rollout restart -n selfhosted deploy/manyfold
+```
+
 **The first person to sign in becomes the admin**, so do that yourself before adding anyone else to the group.
-Manyfold then asks for a library: use the path `/data/libraries/main`.
 
 Manyfold doesn't read Authentik groups. Everyone after the first gets the `member` role, which can view but not
 upload; change roles in Manyfold's user settings.
