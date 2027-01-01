@@ -28,8 +28,7 @@ manyfold_restic() {
         | .containers[0].volumeMounts |= (map(select(.mountPath != "/data/*")) + [{"name": "data", "mountPath": "/data"}])
       )' \
     | kubectl apply -f -
-  kubectl wait -n selfhosted --for=jsonpath='{.status.ready}'=1 "job/$1" --timeout=2m
-  kubectl logs -n selfhosted "job/$1" -f
+  kubectl logs -n selfhosted "job/$1" -f --pod-running-timeout=2m
 }
 ```
 
