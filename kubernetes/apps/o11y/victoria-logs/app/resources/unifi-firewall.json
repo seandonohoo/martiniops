@@ -1,0 +1,1377 @@
+{
+  "title": "UniFi Firewall",
+  "uid": "unifi-firewall",
+  "tags": ["unifi", "firewall", "logs"],
+  "schemaVersion": 39,
+  "editable": true,
+  "graphTooltip": 1,
+  "refresh": "1m",
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "policy",
+        "label": "Policy",
+        "type": "query",
+        "datasource": {
+          "type": "victoriametrics-logs-datasource",
+          "uid": "victorialogs"
+        },
+        "query": {
+          "refId": "policy",
+          "type": "fieldValue",
+          "field": "cef.extension.UNIFIpolicyName",
+          "query": "source:=\"unifi\"",
+          "limit": 100
+        },
+        "refresh": 2,
+        "multi": true,
+        "includeAll": true,
+        "allValue": "*",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "sort": 1
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "row",
+      "title": "Overview",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+      },
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Blocked connections",
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 6,
+        "h": 4
+      },
+      "description": "Connections stopped by a firewall policy that has Syslog Logging on. UniFi groups repeats into one event about every 5 minutes; this adds up the connections inside them.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "editorMode": "code",
+          "expr": "source:=\"unifi\" cef.name:=\"Blocked by Firewall\" cef.extension.UNIFIpolicyName:in($policy) | stats sum(cef.extension.UNIFIflowCount) blocked",
+          "queryType": "stats"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "0",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "auto",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Clients blocked",
+      "gridPos": {
+        "x": 6,
+        "y": 1,
+        "w": 6,
+        "h": 4
+      },
+      "description": "Different devices that had at least one connection blocked.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "editorMode": "code",
+          "expr": "source:=\"unifi\" cef.name:=\"Blocked by Firewall\" cef.extension.UNIFIpolicyName:in($policy) | format if (\"cef.extension.src\":*) \"<cef.extension.src>\" as client | format if (\"cef.extension.UNIFIsrcClientIp\":*) \"<cef.extension.UNIFIsrcClientIp>\" as client | format if (\"cef.extension.UNIFIsrcClientHostname\":*) \"<cef.extension.UNIFIsrcClientHostname>\" as client | format if (\"cef.extension.UNIFIsrcClientAlias\":*) \"<cef.extension.UNIFIsrcClientAlias>\" as client | stats count_uniq(client) clients",
+          "queryType": "stats"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "0",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "auto",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Other security events",
+      "gridPos": {
+        "x": 12,
+        "y": 1,
+        "w": 6,
+        "h": 4
+      },
+      "description": "Security events that are not firewall blocks, such as threat detections.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "editorMode": "code",
+          "expr": "source:=\"unifi\" app_name:=\"CEF\" cef.extension.UNIFIcategory:=\"Security\" cef.name:!=\"Blocked by Firewall\" | stats count() events",
+          "queryType": "stats"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "0",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "auto",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Raw firewall lines",
+      "gridPos": {
+        "x": 18,
+        "y": 1,
+        "w": 6,
+        "h": 4
+      },
+      "description": "Per-packet lines sent by the gateway's own syslog service. None means Activity Logging (Syslog) is off under CyberSecure > Traffic Logging, or that no logged rule matched.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "editorMode": "code",
+          "expr": "source:=\"unifi\" app_name:!=\"CEF\" _msg:~\"^\\\\[[^ ]+-[ADR]-[0-9]+\\\\]\" | stats count() lines",
+          "queryType": "stats"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "0",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "None",
+                  "color": "#fbb315",
+                  "index": 0
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "auto",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 6,
+      "type": "row",
+      "title": "Blocked traffic",
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 24,
+        "h": 1
+      },
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Blocked connections by policy",
+      "gridPos": {
+        "x": 0,
+        "y": 6,
+        "w": 16,
+        "h": 8
+      },
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "editorMode": "code",
+          "expr": "source:=\"unifi\" cef.name:=\"Blocked by Firewall\" cef.extension.UNIFIpolicyName:in($policy) | stats by (cef.extension.UNIFIpolicyName) sum(cef.extension.UNIFIflowCount) blocked",
+          "queryType": "statsRange",
+          "legendFormat": "{{cef.extension.UNIFIpolicyName}}"
+        }
+      ],
+      "interval": "5m",
+      "maxDataPoints": 150,
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "min": 0,
+          "color": {
+            "mode": "palette-classic-by-name"
+          },
+          "custom": {
+            "drawStyle": "bars",
+            "barAlignment": 1,
+            "barWidthFactor": 0.8,
+            "fillOpacity": 85,
+            "lineWidth": 0,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            },
+            "axisSoftMin": 0
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "AI-to-Gateway-Block"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#338ced"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "AI-to-External-Block"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#e76624"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc",
+          "hideZeros": true
+        }
+      }
+    },
+    {
+      "id": 8,
+      "type": "table",
+      "title": "Top policies",
+      "gridPos": {
+        "x": 16,
+        "y": 6,
+        "w": 8,
+        "h": 8
+      },
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "editorMode": "code",
+          "expr": "source:=\"unifi\" cef.name:=\"Blocked by Firewall\" cef.extension.UNIFIpolicyName:in($policy) | stats by (cef.extension.UNIFIpolicyName) sum(cef.extension.UNIFIflowCount) blocked | sort by (blocked desc) | limit 8 | format \"<cef.extension.UNIFIpolicyName>\" as _msg | format \"<cef.extension.UNIFIpolicyName>\" as name | fields _msg, name, blocked",
+          "queryType": "instant",
+          "maxLines": 8
+        }
+      ],
+      "transformations": [
+        {
+          "id": "extractFields",
+          "options": {
+            "source": "labels",
+            "format": "json",
+            "replace": true,
+            "keepTime": false
+          }
+        },
+        {
+          "id": "convertFieldType",
+          "options": {
+            "fields": {},
+            "conversions": [
+              {
+                "targetField": "blocked",
+                "destinationType": "number"
+              }
+            ]
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "name": 0,
+              "blocked": 1
+            },
+            "renameByName": {
+              "name": "Policy",
+              "blocked": "Blocked"
+            },
+            "excludeByName": {}
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "left"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Blocked"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic",
+                  "valueDisplayMode": "text"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#338ced"
+                }
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "Blocked",
+            "desc": true
+          }
+        ]
+      }
+    },
+    {
+      "id": 9,
+      "type": "table",
+      "title": "Top clients",
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 8,
+        "h": 8
+      },
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "editorMode": "code",
+          "expr": "source:=\"unifi\" cef.name:=\"Blocked by Firewall\" cef.extension.UNIFIpolicyName:in($policy) | format if (\"cef.extension.src\":*) \"<cef.extension.src>\" as client | format if (\"cef.extension.UNIFIsrcClientIp\":*) \"<cef.extension.UNIFIsrcClientIp>\" as client | format if (\"cef.extension.UNIFIsrcClientHostname\":*) \"<cef.extension.UNIFIsrcClientHostname>\" as client | format if (\"cef.extension.UNIFIsrcClientAlias\":*) \"<cef.extension.UNIFIsrcClientAlias>\" as client | stats by (client) sum(cef.extension.UNIFIflowCount) blocked | sort by (blocked desc) | limit 8 | format \"<client>\" as _msg | format \"<client>\" as name | fields _msg, name, blocked",
+          "queryType": "instant",
+          "maxLines": 8
+        }
+      ],
+      "transformations": [
+        {
+          "id": "extractFields",
+          "options": {
+            "source": "labels",
+            "format": "json",
+            "replace": true,
+            "keepTime": false
+          }
+        },
+        {
+          "id": "convertFieldType",
+          "options": {
+            "fields": {},
+            "conversions": [
+              {
+                "targetField": "blocked",
+                "destinationType": "number"
+              }
+            ]
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "name": 0,
+              "blocked": 1
+            },
+            "renameByName": {
+              "name": "Client",
+              "blocked": "Blocked"
+            },
+            "excludeByName": {}
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "left"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Blocked"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic",
+                  "valueDisplayMode": "text"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#338ced"
+                }
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "Blocked",
+            "desc": true
+          }
+        ]
+      }
+    },
+    {
+      "id": 10,
+      "type": "table",
+      "title": "Top destinations",
+      "gridPos": {
+        "x": 8,
+        "y": 14,
+        "w": 8,
+        "h": 8
+      },
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "editorMode": "code",
+          "expr": "source:=\"unifi\" cef.name:=\"Blocked by Firewall\" cef.extension.UNIFIpolicyName:in($policy) | format if (\"cef.extension.dst\":*) \"<cef.extension.dst>\" as destination | format if (\"cef.extension.UNIFIdstClientIp\":*) \"<cef.extension.UNIFIdstClientIp>\" as destination | format if (\"cef.extension.UNIFIdstClientHostname\":*) \"<cef.extension.UNIFIdstClientHostname>\" as destination | format if (\"cef.extension.UNIFIdstClientAlias\":*) \"<cef.extension.UNIFIdstClientAlias>\" as destination | format if (\"cef.extension.UNIFIdstDeviceName\":*) \"<cef.extension.UNIFIdstDeviceName>\" as destination | stats by (destination) sum(cef.extension.UNIFIflowCount) blocked | sort by (blocked desc) | limit 8 | format \"<destination>\" as _msg | format \"<destination>\" as name | fields _msg, name, blocked",
+          "queryType": "instant",
+          "maxLines": 8
+        }
+      ],
+      "transformations": [
+        {
+          "id": "extractFields",
+          "options": {
+            "source": "labels",
+            "format": "json",
+            "replace": true,
+            "keepTime": false
+          }
+        },
+        {
+          "id": "convertFieldType",
+          "options": {
+            "fields": {},
+            "conversions": [
+              {
+                "targetField": "blocked",
+                "destinationType": "number"
+              }
+            ]
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "name": 0,
+              "blocked": 1
+            },
+            "renameByName": {
+              "name": "Destination",
+              "blocked": "Blocked"
+            },
+            "excludeByName": {}
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "left"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Blocked"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic",
+                  "valueDisplayMode": "text"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#338ced"
+                }
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "Blocked",
+            "desc": true
+          }
+        ]
+      }
+    },
+    {
+      "id": 11,
+      "type": "table",
+      "title": "Top destination ports",
+      "gridPos": {
+        "x": 16,
+        "y": 14,
+        "w": 8,
+        "h": 8
+      },
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "editorMode": "code",
+          "expr": "source:=\"unifi\" cef.name:=\"Blocked by Firewall\" cef.extension.UNIFIpolicyName:in($policy) | format if (\"cef.extension.dpt\":*) \"<cef.extension.proto>/<cef.extension.dpt>\" as port | format if (!\"cef.extension.dpt\":*) \"<cef.extension.proto>\" as port | stats by (port) sum(cef.extension.UNIFIflowCount) blocked | sort by (blocked desc) | limit 8 | format \"<port>\" as _msg | format \"<port>\" as name | fields _msg, name, blocked",
+          "queryType": "instant",
+          "maxLines": 8
+        }
+      ],
+      "transformations": [
+        {
+          "id": "extractFields",
+          "options": {
+            "source": "labels",
+            "format": "json",
+            "replace": true,
+            "keepTime": false
+          }
+        },
+        {
+          "id": "convertFieldType",
+          "options": {
+            "fields": {},
+            "conversions": [
+              {
+                "targetField": "blocked",
+                "destinationType": "number"
+              }
+            ]
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "name": 0,
+              "blocked": 1
+            },
+            "renameByName": {
+              "name": "Port",
+              "blocked": "Blocked"
+            },
+            "excludeByName": {}
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "left"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Blocked"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic",
+                  "valueDisplayMode": "text"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#338ced"
+                }
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "Blocked",
+            "desc": true
+          }
+        ]
+      }
+    },
+    {
+      "id": 12,
+      "type": "table",
+      "title": "Recent blocks",
+      "gridPos": {
+        "x": 0,
+        "y": 22,
+        "w": 24,
+        "h": 9
+      },
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "editorMode": "code",
+          "expr": "source:=\"unifi\" cef.name:=\"Blocked by Firewall\" cef.extension.UNIFIpolicyName:in($policy) | format if (\"cef.extension.src\":*) \"<cef.extension.src>\" as client | format if (\"cef.extension.UNIFIsrcClientIp\":*) \"<cef.extension.UNIFIsrcClientIp>\" as client | format if (\"cef.extension.UNIFIsrcClientHostname\":*) \"<cef.extension.UNIFIsrcClientHostname>\" as client | format if (\"cef.extension.UNIFIsrcClientAlias\":*) \"<cef.extension.UNIFIsrcClientAlias>\" as client | format if (\"cef.extension.src\":*) \"<cef.extension.src>\" as src_ip | format if (\"cef.extension.UNIFIsrcClientIp\":*) \"<cef.extension.UNIFIsrcClientIp>\" as src_ip | format if (\"cef.extension.dst\":*) \"<cef.extension.dst>\" as destination | format if (\"cef.extension.UNIFIdstClientIp\":*) \"<cef.extension.UNIFIdstClientIp>\" as destination | format if (\"cef.extension.UNIFIdstClientHostname\":*) \"<cef.extension.UNIFIdstClientHostname>\" as destination | format if (\"cef.extension.UNIFIdstClientAlias\":*) \"<cef.extension.UNIFIdstClientAlias>\" as destination | format if (\"cef.extension.UNIFIdstDeviceName\":*) \"<cef.extension.UNIFIdstDeviceName>\" as destination | format if (\"cef.extension.dst\":*) \"<cef.extension.dst>\" as dst_ip | format if (\"cef.extension.UNIFIdstClientIp\":*) \"<cef.extension.UNIFIdstClientIp>\" as dst_ip | format if (\"cef.extension.UNIFIdstDeviceIp\":*) \"<cef.extension.UNIFIdstDeviceIp>\" as dst_ip | format if (\"cef.extension.dpt\":*) \"<cef.extension.proto>/<cef.extension.dpt>\" as port | format if (!\"cef.extension.dpt\":*) \"<cef.extension.proto>\" as port | format \"<cef.extension.UNIFIpolicyName>\" as policy | format \"<cef.extension.UNIFIsrcZone> → <cef.extension.UNIFIdstZone>\" as zones | format \"<cef.extension.UNIFIflowCount>\" as count | format \"<cef.extension.msg>\" as _msg | fields _time, _msg, client, src_ip, destination, dst_ip, port, policy, zones, count",
+          "queryType": "instant",
+          "maxLines": 200
+        }
+      ],
+      "transformations": [
+        {
+          "id": "extractFields",
+          "options": {
+            "source": "labels",
+            "format": "json",
+            "replace": false,
+            "keepTime": false
+          }
+        },
+        {
+          "id": "convertFieldType",
+          "options": {
+            "fields": {},
+            "conversions": [
+              {
+                "targetField": "count",
+                "destinationType": "number"
+              }
+            ]
+          }
+        },
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "include": {
+              "names": [
+                "Time",
+                "client",
+                "src_ip",
+                "destination",
+                "dst_ip",
+                "port",
+                "policy",
+                "zones",
+                "count"
+              ]
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "Time": 0,
+              "client": 1,
+              "src_ip": 2,
+              "destination": 3,
+              "dst_ip": 4,
+              "port": 5,
+              "policy": 6,
+              "zones": 7,
+              "count": 8
+            },
+            "renameByName": {
+              "Time": "Time",
+              "client": "Client",
+              "src_ip": "Source IP",
+              "destination": "Destination",
+              "dst_ip": "Destination IP",
+              "port": "Port",
+              "policy": "Policy",
+              "zones": "Zones",
+              "count": "Connections"
+            },
+            "excludeByName": {}
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "left",
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Time"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 170
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Connections"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 110
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Port"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 110
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Source IP"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 130
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Destination IP"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 130
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "Time",
+            "desc": true
+          }
+        ]
+      }
+    },
+    {
+      "id": 13,
+      "type": "row",
+      "title": "Raw firewall lines (includes allow rules)",
+      "gridPos": {
+        "x": 0,
+        "y": 31,
+        "w": 24,
+        "h": 1
+      },
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "id": 14,
+      "type": "timeseries",
+      "title": "Matches by rule and action",
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 8,
+        "h": 9
+      },
+      "description": "One count per logged packet. This is the only place allow rules show up.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "editorMode": "code",
+          "expr": "source:=\"unifi\" app_name:!=\"CEF\" _msg:~\"^\\\\[[^ ]+-[ADR]-[0-9]+\\\\]\" | extract \"[<chain>]\" from _msg | extract_regexp \"-(?P<act>[ADR])-[0-9]+$\" from chain | extract \"DESCR=\\\"<rule>\\\"\" from _msg | filter rule:in($policy) | format if (act:=\"A\") \"Allowed\" as action | format if (act:=\"D\") \"Blocked\" as action | format if (act:=\"R\") \"Rejected\" as action | stats by (rule, action) count() hits",
+          "queryType": "statsRange",
+          "legendFormat": "{{rule}} ({{action}})"
+        }
+      ],
+      "interval": "5m",
+      "maxDataPoints": 150,
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "min": 0,
+          "color": {
+            "mode": "palette-classic-by-name"
+          },
+          "custom": {
+            "drawStyle": "bars",
+            "barAlignment": 1,
+            "barWidthFactor": 0.8,
+            "fillOpacity": 85,
+            "lineWidth": 0,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            },
+            "axisSoftMin": 0
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "AI-to-Gateway-Block (Blocked)"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#338ced"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "AI-to-External-Block (Blocked)"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#e76624"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc",
+          "hideZeros": true
+        }
+      }
+    },
+    {
+      "id": 15,
+      "type": "table",
+      "title": "Top flows",
+      "gridPos": {
+        "x": 8,
+        "y": 32,
+        "w": 16,
+        "h": 9
+      },
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "editorMode": "code",
+          "expr": "source:=\"unifi\" app_name:!=\"CEF\" _msg:~\"^\\\\[[^ ]+-[ADR]-[0-9]+\\\\]\" | extract \"[<chain>]\" from _msg | extract_regexp \"-(?P<act>[ADR])-[0-9]+$\" from chain | extract \"DESCR=\\\"<rule>\\\"\" from _msg | filter rule:in($policy) | format if (act:=\"A\") \"Allowed\" as action | format if (act:=\"D\") \"Blocked\" as action | format if (act:=\"R\") \"Rejected\" as action | extract_regexp \"SRC=(?P<src>[^ ]+) DST=(?P<dst>[^ ]+)\" from _msg | extract_regexp \"PROTO=(?P<proto>[^ ]+)\" from _msg | extract_regexp \"DPT=(?P<dpt>[0-9]+)\" from _msg | stats by (rule, action, src, dst, proto, dpt) count() hits, max(_time) as _time | sort by (hits desc) | limit 50 | format \"<rule>\" as _msg",
+          "queryType": "instant",
+          "maxLines": 50
+        }
+      ],
+      "transformations": [
+        {
+          "id": "extractFields",
+          "options": {
+            "source": "labels",
+            "format": "json",
+            "replace": false,
+            "keepTime": false
+          }
+        },
+        {
+          "id": "convertFieldType",
+          "options": {
+            "fields": {},
+            "conversions": [
+              {
+                "targetField": "hits",
+                "destinationType": "number"
+              }
+            ]
+          }
+        },
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "include": {
+              "names": ["rule", "action", "src", "dst", "proto", "dpt", "hits", "Time"]
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "rule": 0,
+              "action": 1,
+              "src": 2,
+              "dst": 3,
+              "proto": 4,
+              "dpt": 5,
+              "hits": 6,
+              "Time": 7
+            },
+            "renameByName": {
+              "rule": "Rule",
+              "action": "Action",
+              "src": "Source",
+              "dst": "Destination",
+              "proto": "Protocol",
+              "dpt": "Port",
+              "hits": "Packets",
+              "Time": "Last seen"
+            },
+            "excludeByName": {}
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "left",
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Action"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 90
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Source"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 130
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Destination"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 145
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Protocol"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 100
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Port"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Packets"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 105
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Last seen"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 170
+              },
+              {
+                "id": "unit",
+                "value": "time:YYYY-MM-DD HH:mm:ss"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "Packets",
+            "desc": true
+          }
+        ]
+      }
+    },
+    {
+      "id": 16,
+      "type": "row",
+      "title": "UniFi events",
+      "gridPos": {
+        "x": 0,
+        "y": 41,
+        "w": 24,
+        "h": 1
+      },
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "id": 17,
+      "type": "logs",
+      "title": "All UniFi events",
+      "gridPos": {
+        "x": 0,
+        "y": 42,
+        "w": 24,
+        "h": 12
+      },
+      "description": "Blocks, threat detections, client connections and settings changes.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "editorMode": "code",
+          "expr": "source:=\"unifi\" app_name:=\"CEF\" | format if (\"cef.extension.msg\":*) \"<cef.extension.msg>\" as _msg",
+          "queryType": "instant",
+          "maxLines": 300
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "enableLogDetails": true,
+        "sortOrder": "Descending",
+        "showLabels": false,
+        "showCommonLabels": false,
+        "prettifyLogMessage": false,
+        "dedupStrategy": "none"
+      }
+    }
+  ]
+}
