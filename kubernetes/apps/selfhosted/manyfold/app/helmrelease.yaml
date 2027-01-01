@@ -47,8 +47,12 @@ spec:
             image: *image
             env:
               DATABASE_URL: sqlite3:/data/database/manyfold.sqlite3
-              # Single-user mode: no login, everyone who can reach the internal gateway is the admin
-              MULTIUSER: disabled
+              # Authentik is the only login, and decides who gets in (group binding on the application).
+              # The first person to sign in becomes the admin.
+              MULTIUSER: enabled
+              FORCE_OIDC: enabled
+              OIDC_NAME: Authentik
+              OIDC_ISSUER: https://auth.martiniops.com/application/o/manyfold/
               REGISTRATION: disabled
               PORT: &port 3214
               # Envoy terminates TLS
